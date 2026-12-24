@@ -1,0 +1,163 @@
+#include <pebble.h>
+
+#include "face_draw.h"
+#include "face_state.h"
+
+#define PERSIST_KEY_THEME_COLOR 1
+#define PERSIST_KEY_WEATHER 2
+#define PERSIST_KEY_EVENT 3
+
+static Window *s_window;
+static Layer *s_canvas;
+static GFont s_clock_font;
+static FaceState s_state;
+
+static void prv_update_steps(void) {
+  const time_t now = time(NULL);
+  const HealthServiceAccessibilityMask access =
+    health_service_metric_accessible(HealthMetricStepCount, time_start_of_today(), now);
+  s_state.steps = access & HealthServiceAccessibilityMaskAvailable
+                    ? (int)health_service_sum_today(HealthMetricStepCount)
+                    : -1;
+}
+
+static void prv_request_update(void) {
+  DictionaryIterator *message;
+  const AppMessageResult result = app_message_outbox_begin(&message);
+  if (result != APP_MSG_OK) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Update request not sent: %d", (int)result);
+    return;
+  }
+  dict_write_uint8(message, MESSAGE_KEY_REQUEST_UPDATE, 1);
+  app_message_outbox_send();
+}
+
+static void prv_handle_tick(struct tm *tick_time, TimeUnits units_changed) {
+  prv_update_steps();
+  // The phone pushes changes by itself: this only confirms that the weather is still current.
+  if (units_changed & HOUR_UNIT) {
+    prv_request_update();
+  }
+  layer_mark_dirty(s_canvas);
+}
+
+static void prv_handle_battery(BatteryChargeState charge) {
+  s_state.battery_percent = charge.charge_percent;
+  layer_mark_dirty(s_canvas);
+}
+
+static void prv_read_weather(DictionaryIterator *message) {
+  const Tuple *temperature = dict_find(message, MESSAGE_KEY_TEMPERATURE);
+  const Tuple *code = dict_find(message, MESSAGE_KEY_WEATHER_CODE);
+  const Tuple *sunrise = dict_find(message, MESSAGE_KEY_SUNRISE);
+  const Tuple *sunset = dict_find(message, MESSAGE_KEY_SUNSET);
+  if (!temperature || !code || !sunrise || !sunset) {
+    return;
+  }
+  s_state.weather = (Weather){
+    .received_at = time(NULL),
+    .code = (WeatherCode)code->value->int32,
+    .temperature = temperature->value->int32,
+    .sunrise = sunrise->value->int32,
+    .sunset = sunset->value->int32,
+  };
+  persist_write_data(PERSIST_KEY_WEATHER, &s_state.weather, sizeof(s_state.weather));
+}
+
+static void prv_read_event(DictionaryIterator *message) {
+  const Tuple *state = dict_find(message, MESSAGE_KEY_EVENT_STATE);
+  if (!state) {
+    return;
+  }
+  CalendarEvent event = {.state = (EventState)state->value->int32};
+  if (event.state == EVENT_SET) {
+    const Tuple *title = dict_find(message, MESSAGE_KEY_EVENT_TITLE);
+    const Tuple *start = dict_find(message, MESSAGE_KEY_EVENT_START);
+    const Tuple *end = dict_find(message, MESSAGE_KEY_EVENT_END);
+    const Tuple *all_day = dict_find(message, MESSAGE_KEY_EVENT_ALL_DAY);
+    if (!title || !start || !end || !all_day) {
+      return;
+    }
+    snprintf(event.title, sizeof(event.title), "%s", title->value->cstring);
+    event.start = start->value->int32;
+    event.end = end->value->int32;
+    event.all_day = all_day->value->int32 != 0;
+  }
+  s_state.event = event;
+  persist_write_data(PERSIST_KEY_EVENT, &s_state.event, sizeof(s_state.event));
+}
+
+static void prv_handle_message(DictionaryIterator *message, void *context) {
+  const Tuple *theme_color = dict_find(message, MESSAGE_KEY_THEME_COLOR);
+  if (theme_color) {
+    persist_write_int(PERSIST_KEY_THEME_COLOR, theme_color->value->int32);
+    s_state.theme_color = GColorFromHEX(theme_color->value->int32);
+  }
+  prv_read_weather(message);
+  prv_read_event(message);
+  layer_mark_dirty(s_canvas);
+}
+
+static void prv_restore(uint32_t key, void *target, size_t size) {
+  // Another size means another version of the struct: wait for the phone instead.
+  if (persist_get_size(key) == (int)size) {
+    persist_read_data(key, target, size);
+  }
+}
+
+static void prv_restore_state(void) {
+  s_state.theme_color = persist_exists(PERSIST_KEY_THEME_COLOR)
+                        ? GColorFromHEX(persist_read_int(PERSIST_KEY_THEME_COLOR))
+                        : GColorBlue;
+  prv_restore(PERSIST_KEY_WEATHER, &s_state.weather, sizeof(s_state.weather));
+  prv_restore(PERSIST_KEY_EVENT, &s_state.event, sizeof(s_state.event));
+}
+
+static void prv_draw_canvas(Layer *layer, GContext *ctx) {
+  face_draw(ctx, &s_state, s_clock_font, time(NULL));
+}
+
+static void prv_load_window(Window *window) {
+  s_clock_font = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_CLOCK_88));
+
+  Layer *root = window_get_root_layer(window);
+  s_canvas = layer_create(layer_get_bounds(root));
+  layer_set_update_proc(s_canvas, prv_draw_canvas);
+  layer_add_child(root, s_canvas);
+}
+
+static void prv_unload_window(Window *window) {
+  layer_destroy(s_canvas);
+  fonts_unload_custom_font(s_clock_font);
+}
+
+static void prv_init(void) {
+  prv_restore_state();
+  prv_update_steps();
+
+  s_window = window_create();
+  window_set_window_handlers(s_window, (WindowHandlers){
+    .load = prv_load_window,
+    .unload = prv_unload_window,
+  });
+  window_stack_push(s_window, false);
+
+  prv_handle_battery(battery_state_service_peek());
+  battery_state_service_subscribe(prv_handle_battery);
+  tick_timer_service_subscribe(MINUTE_UNIT, prv_handle_tick);
+
+  app_message_register_inbox_received(prv_handle_message);
+  app_message_open(512, 64);
+}
+
+static void prv_deinit(void) {
+  tick_timer_service_unsubscribe();
+  battery_state_service_unsubscribe();
+  window_destroy(s_window);
+}
+
+int main(void) {
+  prv_init();
+  app_event_loop();
+  prv_deinit();
+}

@@ -1,0 +1,64 @@
+{
+  "name": "pebble-horizon",
+  "author": "rachartier",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "scripts": {
+    "test": "node --test ../common/test/*.test.js"
+  },
+  "dependencies": {
+    "@rebble/clay": "^1.1.0"
+  },
+  "pebble": {
+    "displayName": "Horizon",
+    "uuid": "ede4407c-555d-4b10-8d03-a4f61b5705a4",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["gabbro"],
+    "watchapp": {
+      "watchface": true
+    },
+    "capabilities": ["configurable", "health"],
+    "usesPermissions": [
+      {
+        "name": "Calendar",
+        "reason": "Pour afficher ton prochain rendez-vous",
+        "required": true
+      },
+      {
+        "name": "Location",
+        "reason": "Pour afficher la météo et la course du soleil là où tu es",
+        "required": true
+      },
+      {
+        "name": "Health",
+        "reason": "Pour afficher tes pas du jour",
+        "required": true
+      }
+    ],
+    "messageKeys": [
+      "THEME_COLOR",
+      "WEATHER_CODE",
+      "TEMPERATURE",
+      "SUNRISE",
+      "SUNSET",
+      "EVENT_STATE",
+      "EVENT_TITLE",
+      "EVENT_START",
+      "EVENT_END",
+      "EVENT_ALL_DAY",
+      "REQUEST_UPDATE"
+    ],
+    "resources": {
+      "media": [
+        {
+          "type": "font",
+          "name": "CLOCK_88",
+          "file": "fonts/Rajdhani-Bold.ttf",
+          "characterRegex": "[0-9:]"
+        }
+      ]
+    }
+  }
+}

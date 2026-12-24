@@ -1,0 +1,120 @@
+// Turns plugin readings into watch message payloads. No Pebble API here, so it runs under node.
+
+// Mirrors WeatherCode in face_state.h.
+var WEATHER_UNKNOWN = 0;
+var WEATHER_CODES = {
+  sun: 1,
+  partly_cloudy: 2,
+  cloudy: 3,
+  light_rain: 4,
+  heavy_rain: 4,
+  light_snow: 5,
+  heavy_snow: 5,
+  rain_and_snow: 5
+};
+
+// Mirrors EventState in face_state.h.
+var EVENT_UNAVAILABLE = 0;
+var EVENT_NONE = 1;
+var EVENT_SET = 2;
+
+var MAX_TITLE_LENGTH = 40;
+
+function shapeOf(instance, property, shape) {
+  var shapes = instance.properties[property];
+  return shapes && shapes[shape];
+}
+
+function textOf(instance, property) {
+  var text = shapeOf(instance, property, 'longText') || shapeOf(instance, property, 'shortText');
+  return text ? text.text : '';
+}
+
+function timestampOf(instance, property) {
+  var stamp = shapeOf(instance, property, 'timestamp');
+  return stamp ? stamp.value : null;
+}
+
+function toCelsius(reading) {
+  return reading.unit === '°F' ? (reading.value - 32) * 5 / 9 : reading.value;
+}
+
+/** Payload for the user's first weather location, or null when it has no temperature. */
+function weatherPayload(instances) {
+  var here = instances[0];
+  var temperature = here && shapeOf(here, 'temperature', 'numericValue');
+  if (!temperature) {
+    return null;
+  }
+  return {
+    WEATHER_CODE: WEATHER_CODES[textOf(here, 'condition_code')] || WEATHER_UNKNOWN,
+    TEMPERATURE: Math.round(toCelsius(temperature)),
+    SUNRISE: timestampOf(here, 'sunrise') || 0,
+    SUNSET: timestampOf(here, 'sunset') || 0
+  };
+}
+
+// Android stores all-day events as midnight UTC of their dates, whatever the phone's timezone.
+function utcDateAsLocalMidnight(seconds) {
+  var utc = new Date(seconds * 1000);
+  return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate()).getTime() / 1000;
+}
+
+function toEvent(instance) {
+  var allDayShape = shapeOf(instance, 'all_day', 'boolean');
+  var allDay = !!(allDayShape && allDayShape.value);
+  var start = timestampOf(instance, 'starts_at');
+  var end = timestampOf(instance, 'ends_at');
+  if (start === null || end === null) {
+    return null;
+  }
+  return {
+    title: textOf(instance, 'name') || 'Sans titre',
+    start: allDay ? utcDateAsLocalMidnight(start) : start,
+    end: allDay ? utcDateAsLocalMidnight(end) : end,
+    allDay: allDay
+  };
+}
+
+function truncateTitle(title) {
+  // The second pattern drops half an emoji left by the cut.
+  return title.slice(0, MAX_TITLE_LENGTH).replace(/[\uD800-\uDBFF]$/, '');
+}
+
+/**
+ * Payload for the event worth showing today: the next one to start, else the one in progress,
+ * else an all-day one. Expects instances soonest first, as the calendar plugin serves them.
+ */
+function eventPayload(instances, now) {
+  var nowSeconds = now.getTime() / 1000;
+  var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() / 1000;
+  var today = instances.map(toEvent).filter(function(event) {
+    return event && event.start < tomorrow && event.end > nowSeconds;
+  });
+
+  function first(matches) {
+    return today.filter(matches)[0];
+  }
+  var event = first(function(e) { return !e.allDay && e.start > nowSeconds; }) ||
+    first(function(e) { return !e.allDay; }) ||
+    today[0];
+
+  if (!event) {
+    return { EVENT_STATE: EVENT_NONE };
+  }
+  return {
+    EVENT_STATE: EVENT_SET,
+    EVENT_TITLE: truncateTitle(event.title),
+    EVENT_START: event.start,
+    EVENT_END: event.end,
+    EVENT_ALL_DAY: event.allDay ? 1 : 0
+  };
+}
+
+module.exports = {
+  EVENT_UNAVAILABLE: EVENT_UNAVAILABLE,
+  EVENT_NONE: EVENT_NONE,
+  EVENT_SET: EVENT_SET,
+  weatherPayload: weatherPayload,
+  eventPayload: eventPayload
+};

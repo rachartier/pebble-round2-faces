@@ -1,0 +1,33 @@
+#pragma once
+
+// What the faces of this folder have in common when drawing.
+
+#include <pebble.h>
+
+#include "face_state.h"
+
+#define FACE_CENTER_X 130
+
+typedef struct {
+  bool known;
+  bool night;
+  int elapsed;  // seconds since the current day or night began
+  int length;   // seconds it lasts
+} SunPosition;
+
+extern const char *const PARTS_WEEKDAYS[7];
+
+SunPosition parts_sun_position(const Weather *weather, time_t now);
+
+// False when the phone has been silent for so long that the weather may be wrong.
+bool parts_weather_is_fresh(const Weather *weather, time_t now);
+
+void parts_format_clock(char *buffer, size_t size, time_t time);
+
+void parts_draw_centered(GContext *ctx, const char *text, GFont font, int top, int height,
+                         int width);
+
+// Draws the event, or why there is none, in the largest font that fits.
+void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top);
+
+void parts_draw_steps(GContext *ctx, int steps, int top);

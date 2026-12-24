@@ -1,0 +1,76 @@
+#include "face_parts.h"
+
+#define WEATHER_MAX_AGE (3 * 60 * 60)
+#define TEXT_MAX_WIDTH 190
+
+const char *const PARTS_WEEKDAYS[7] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
+
+bool parts_weather_is_fresh(const Weather *weather, time_t now) {
+  return weather->received_at != 0 && now - weather->received_at < WEATHER_MAX_AGE;
+}
+
+// Works from sun times of any past day: they barely move from one day to the next.
+SunPosition parts_sun_position(const Weather *weather, time_t now) {
+  const int day_length = weather->sunset - weather->sunrise;
+  if (weather->sunrise == 0 || day_length <= 0 || day_length >= SECONDS_PER_DAY) {
+    return (SunPosition){.known = false};
+  }
+  int since_sunrise = (now - weather->sunrise) % SECONDS_PER_DAY;
+  if (since_sunrise < 0) {
+    since_sunrise += SECONDS_PER_DAY;
+  }
+  const bool night = since_sunrise >= day_length;
+  return (SunPosition){
+    .known = true,
+    .night = night,
+    .elapsed = night ? since_sunrise - day_length : since_sunrise,
+    .length = night ? SECONDS_PER_DAY - day_length : day_length,
+  };
+}
+
+void parts_draw_centered(GContext *ctx, const char *text, GFont font, int top, int height,
+                              int width) {
+  graphics_draw_text(ctx, text, font, GRect(FACE_CENTER_X - width / 2, top, width, height),
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+}
+
+void parts_format_clock(char *buffer, size_t size, time_t time) {
+  strftime(buffer, size, clock_is_24h_style() ? "%H:%M" : "%I:%M", localtime(&time));
+}
+
+void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top) {
+  char text[sizeof(event->title) + 16];
+  if (event->state == EVENT_UNAVAILABLE) {
+    snprintf(text, sizeof(text), "Agenda indisponible");
+  } else if (event->state == EVENT_NONE || now >= event->end) {
+    snprintf(text, sizeof(text), "Rien de prévu");
+  } else if (event->all_day) {
+    snprintf(text, sizeof(text), "%s", event->title);
+  } else {
+    char start[8];
+    parts_format_clock(start, sizeof(start), event->start);
+    snprintf(text, sizeof(text), "%s · %s", start, event->title);
+  }
+
+  const GFont large = fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD);
+  const GSize size = graphics_text_layout_get_content_size(
+    text, large, GRect(0, 0, 2000, 32), GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
+  if (size.w <= TEXT_MAX_WIDTH) {
+    parts_draw_centered(ctx, text, large, top, 32, TEXT_MAX_WIDTH);
+  } else {
+    parts_draw_centered(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), top + 2, 28,
+                      TEXT_MAX_WIDTH);
+  }
+}
+
+void parts_draw_steps(GContext *ctx, int steps, int top) {
+  char text[24];
+  if (steps < 0) {
+    snprintf(text, sizeof(text), "-- pas");
+  } else if (steps >= 1000) {
+    snprintf(text, sizeof(text), "%d %03d pas", steps / 1000, steps % 1000);
+  } else {
+    snprintf(text, sizeof(text), "%d pas", steps);
+  }
+  parts_draw_centered(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_18), top, 24, 150);
+}
