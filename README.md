@@ -1,64 +1,64 @@
 # pebble-round2-faces
 
-Deux watchfaces pour la Pebble Round 2 (`gabbro`, écran rond 260 x 260), en français : heure, date, météo, prochain rendez-vous, pas et batterie.
+Two watchfaces for the Pebble Round 2 (`gabbro`, 260 x 260 round display): time, date, weather, next calendar event, steps and battery. The text on the watch and in the settings is in French.
 
 ## Faces
 
 ### Horizon
 
-Le picto météo suit la course du soleil, puis de la lune, le long de l'arc. La ligne d'horizon est la jauge de batterie.
+The weather icon follows the sun, then the moon, along the arc. The horizon line is the battery gauge.
 
-![Horizon, de jour et de nuit](docs/horizon.png)
+![Horizon by day and by night](docs/horizon.png)
 
 ### Billet
 
-Fond blanc et heure en couleur. Le filet sous l'heure est la jauge de batterie.
+White background with the time in colour. The line under the time is the battery gauge.
 
-![Billet, de jour et de nuit](docs/billet.png)
+![Billet by day and by night](docs/billet.png)
 
-## Prérequis
+## Requirements
 
-- Une Pebble Round 2 et l'app Pebble 2.0.0 ou plus récente, qui fournit la météo et l'agenda
-- [`pebble-tool`](https://developer.repebble.com/sdk/) avec le SDK 4.44
-- Node.js et npm
+- A Pebble Round 2 and the Pebble app 2.0.0 or later, which provides the weather and the calendar
+- [`pebble-tool`](https://developer.repebble.com/sdk/) with SDK 4.44
+- Node.js and npm
 
 > [!NOTE]
-> `horizon/` et `billet/` partagent le code de `common/` par des liens symboliques. Sous Windows, clone le dépôt dans WSL.
+> `horizon/` and `billet/` share the code in `common/` through symbolic links. On Windows, clone the repository inside WSL.
 
 ## Installation
 
 ```sh
 git clone https://github.com/rachartier/pebble-round2-faces.git
-cd pebble-round2-faces/horizon   # ou billet
+cd pebble-round2-faces/horizon   # or billet
 npm install
 pebble build
 ```
 
-Pour l'envoyer sur la montre, active la [connexion développeur](https://developer.repebble.com/guides/tools-and-resources/developer-connection/) en mode LAN dans l'app Pebble, puis lance :
+To send it to the watch, enable the [developer connection](https://developer.repebble.com/guides/tools-and-resources/developer-connection/) in LAN mode in the Pebble app, then run:
 
 ```sh
-pebble install --phone <IP_DU_TELEPHONE>
+pebble install --phone <PHONE_IP>
 ```
 
-## Réglages
+## Settings
 
-La couleur se choisit dans les réglages de la face, dans l'app Pebble.
+Pick the colour in the settings of the face, in the Pebble app.
 
-| Face | Couleurs |
+| Face | Colours |
 | --- | --- |
-| Horizon | bleu (par défaut), sarcelle, brique, ambre, vert clair |
-| Billet | bleu (par défaut), sarcelle, brique |
+| Horizon | blue (default), teal, brick, amber, light green |
+| Billet | blue (default), teal, brick |
 
-La météo suit le premier lieu de la liste Météo de l'app Pebble. L'agenda suit les calendriers activés dans l'app.
+The weather comes from the first place in the Weather list of the Pebble app. Events come from the calendars enabled in the app.
 
-## Développement
+## Development
 
-Depuis la racine du dépôt, après `npm install` dans la face :
+From the root of the repository, after `npm install` in the face:
 
 ```sh
-scripts/emu.sh horizon                           # compile et lance l'émulateur
-scripts/emu.sh billet --screenshot /tmp/face.png # enregistre une capture
-node --test common/test/*.test.js                # lance les tests
+scripts/emu.sh horizon                           # build and start the emulator
+scripts/emu.sh billet --screenshot /tmp/face.png # save a screenshot
+node --test common/test/*.test.js                # run the tests
 ```
 
-Si `pebble` n'est pas dans le `PATH`, indique son chemin avec `PEBBLE_BIN`.
+If `pebble` is not in your `PATH`, set its location with `PEBBLE_BIN`.
