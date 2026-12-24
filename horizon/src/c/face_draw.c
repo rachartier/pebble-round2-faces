@@ -58,7 +58,8 @@ static void prv_draw_sun_arc(GContext *ctx, SunPosition sun, WeatherCode code, G
 
 void face_draw(GContext *ctx, const FaceState *state, GFont clock_font, time_t now) {
   const SunPosition sun = parts_sun_position(&state->weather, now);
-  const GColor sky = sun.known && sun.night ? NIGHT_SKY : state->theme_color;
+  const bool dark_sky = state->night_sky && sun.known && sun.night;
+  const GColor sky = dark_sky ? NIGHT_SKY : state->theme_color;
   const GColor ink = gcolor_legible_over(sky);
   const bool weather_is_fresh = parts_weather_is_fresh(&state->weather, now);
 

@@ -49,6 +49,8 @@ Pick the colour in the settings of the face, in the Pebble app.
 | Horizon | blue (default), teal, brick, amber, light green |
 | Billet | blue (default), teal, brick |
 
+Horizon also has a night mode (`Mode nuit`, on by default): the sky turns dark blue between sunset and sunrise.
+
 The weather comes from the first place in the Weather list of the Pebble app. Events come from the calendars enabled in the app.
 
 ## Development

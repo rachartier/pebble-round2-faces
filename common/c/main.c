@@ -6,6 +6,7 @@
 #define PERSIST_KEY_THEME_COLOR 1
 #define PERSIST_KEY_WEATHER 2
 #define PERSIST_KEY_EVENT 3
+#define PERSIST_KEY_NIGHT_SKY 4
 
 static Window *s_window;
 static Layer *s_canvas;
@@ -93,6 +94,11 @@ static void prv_handle_message(DictionaryIterator *message, void *context) {
     persist_write_int(PERSIST_KEY_THEME_COLOR, theme_color->value->int32);
     s_state.theme_color = GColorFromHEX(theme_color->value->int32);
   }
+  const Tuple *night_sky = dict_find(message, MESSAGE_KEY_NIGHT_SKY);
+  if (night_sky) {
+    s_state.night_sky = night_sky->value->int32 != 0;
+    persist_write_bool(PERSIST_KEY_NIGHT_SKY, s_state.night_sky);
+  }
   prv_read_weather(message);
   prv_read_event(message);
   layer_mark_dirty(s_canvas);
@@ -109,6 +115,8 @@ static void prv_restore_state(void) {
   s_state.theme_color = persist_exists(PERSIST_KEY_THEME_COLOR)
                         ? GColorFromHEX(persist_read_int(PERSIST_KEY_THEME_COLOR))
                         : GColorBlue;
+  s_state.night_sky = !persist_exists(PERSIST_KEY_NIGHT_SKY) ||
+                      persist_read_bool(PERSIST_KEY_NIGHT_SKY);
   prv_restore(PERSIST_KEY_WEATHER, &s_state.weather, sizeof(s_state.weather));
   prv_restore(PERSIST_KEY_EVENT, &s_state.event, sizeof(s_state.event));
 }

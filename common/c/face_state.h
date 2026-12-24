@@ -41,4 +41,5 @@ typedef struct {
   int steps;  // -1 when health data is not accessible
   int battery_percent;
   GColor theme_color;
+  bool night_sky;  // whether the sky turns dark at night; only Horizon has a sky
 } FaceState;
