@@ -1,0 +1,71 @@
+{
+  "name": "pebble-billet",
+  "author": "rachartier",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "scripts": {
+    "test": "node --test ../common/test/*.test.js"
+  },
+  "dependencies": {
+    "@rebble/clay": "^1.1.0"
+  },
+  "pebble": {
+    "displayName": "Billet",
+    "uuid": "cdc230fc-56e0-46a7-9eb9-869641ba1d76",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "capabilities": [
+      "configurable",
+      "health"
+    ],
+    "usesPermissions": [
+      {
+        "name": "Calendar",
+        "reason": "Pour afficher ton prochain rendez-vous",
+        "required": true
+      },
+      {
+        "name": "Location",
+        "reason": "Pour afficher la météo là où tu es",
+        "required": true
+      },
+      {
+        "name": "Health",
+        "reason": "Pour afficher tes pas du jour",
+        "required": true
+      }
+    ],
+    "messageKeys": [
+      "THEME_COLOR",
+      "WEATHER_CODE",
+      "TEMPERATURE",
+      "SUNRISE",
+      "SUNSET",
+      "EVENT_STATE",
+      "EVENT_TITLE",
+      "EVENT_START",
+      "EVENT_END",
+      "EVENT_ALL_DAY",
+      "REQUEST_UPDATE"
+    ],
+    "resources": {
+      "media": [
+        {
+          "type": "font",
+          "name": "CLOCK_88",
+          "file": "fonts/Rajdhani-Bold.ttf",
+          "characterRegex": "[0-9:]"
+        }
+      ]
+    }
+  }
+}
