@@ -19,6 +19,9 @@
     "watchapp": {
       "watchface": true
     },
+    "images": {
+      "screenshot": "https://raw.githubusercontent.com/rachartier/pebble-round2-faces/main/docs/horizon-preview.png"
+    },
     "capabilities": ["configurable", "health"],
     "usesPermissions": [
       {
