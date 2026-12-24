@@ -98,7 +98,7 @@ void horizon_draw(GContext *ctx, GColor sky, int battery_percent) {
       int rail = prv_coverage(top, middle, RAIL_HALF_HEIGHT);
       if (above) {
         // Grey mixed with the sky gives stray hues in 64 colours, so this edge stays sharp.
-        rail = rail > UNIT / 2 ? UNIT : 0;
+        rail = rail >= UNIT / 2 ? UNIT : 0;
       }
       const int charge = prv_coverage(top, middle, charge_half_height);
       if (rail == 0 && charge == 0) {
