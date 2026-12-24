@@ -1,5 +1,6 @@
 #include "common/face_draw.h"
 
+#include "common/clock.h"
 #include "common/face_parts.h"
 #include "common/icons.h"
 #include "horizon.h"
@@ -56,7 +57,7 @@ static void prv_draw_sun_arc(GContext *ctx, SunPosition sun, WeatherCode code, G
   icons_draw_weather(ctx, prv_arc_point(marker), code, sun.night, ink);
 }
 
-void face_draw(GContext *ctx, const FaceState *state, GFont clock_font, time_t now) {
+void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   const SunPosition sun = parts_sun_position(&state->weather, now);
   const bool dark_sky = state->night_sky && sun.known && sun.night;
   const GColor sky = dark_sky ? NIGHT_SKY : state->theme_color;
@@ -71,7 +72,7 @@ void face_draw(GContext *ctx, const FaceState *state, GFont clock_font, time_t n
   char text[24];
   graphics_context_set_text_color(ctx, ink);
   parts_format_clock(text, sizeof(text), now);
-  parts_draw_centered(ctx, text, clock_font, 54, 110, 250);
+  clock_draw(ctx, text, ink, 85);
 
   const struct tm *today = localtime(&now);
   if (weather_is_fresh) {

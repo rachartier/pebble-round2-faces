@@ -57,10 +57,11 @@
     "resources": {
       "media": [
         {
-          "type": "font",
-          "name": "CLOCK_88",
-          "file": "fonts/Rajdhani-Bold.ttf",
-          "characterRegex": "[0-9:]"
+          "type": "bitmap",
+          "name": "DIGITS",
+          "file": "images/digits.png",
+          "memoryFormat": "2BitPalette",
+          "spaceOptimization": "memory"
         }
       ]
     }

@@ -1,5 +1,6 @@
 #include "common/face_draw.h"
 
+#include "common/clock.h"
 #include "common/face_parts.h"
 #include "common/icons.h"
 
@@ -43,7 +44,7 @@ static void prv_draw_gauge(GContext *ctx, int battery_percent) {
   }
 }
 
-void face_draw(GContext *ctx, const FaceState *state, GFont clock_font, time_t now) {
+void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   graphics_context_set_fill_color(ctx, GColorWhite);
   graphics_fill_rect(ctx, GRect(0, 0, 260, 260), 0, GCornerNone);
 
@@ -58,9 +59,8 @@ void face_draw(GContext *ctx, const FaceState *state, GFont clock_font, time_t n
            MONTHS[today->tm_mon]);
   parts_draw_centered(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), 60, 32, 200);
 
-  graphics_context_set_text_color(ctx, state->theme_color);
   parts_format_clock(text, sizeof(text), now);
-  parts_draw_centered(ctx, text, clock_font, 63, 110, 250);
+  clock_draw(ctx, text, state->theme_color, 94);
 
   graphics_context_set_text_color(ctx, GColorBlack);
   prv_draw_gauge(ctx, state->battery_percent);

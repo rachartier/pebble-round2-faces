@@ -61,6 +61,7 @@ From the root of the repository, after `npm install` in the face:
 scripts/emu.sh horizon                           # build and start the emulator
 scripts/emu.sh billet --screenshot /tmp/face.png # save a screenshot
 node --test common/test/*.test.js                # run the tests
+uv run scripts/make_digits.py                    # redraw the smoothed digits of the clock
 ```
 
 If `pebble` is not in your `PATH`, set its location with `PEBBLE_BIN`.

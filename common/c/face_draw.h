@@ -4,4 +4,4 @@
 
 #include "face_state.h"
 
-void face_draw(GContext *ctx, const FaceState *state, GFont clock_font, time_t now);
+void face_draw(GContext *ctx, const FaceState *state, time_t now);

@@ -1,5 +1,6 @@
 #include <pebble.h>
 
+#include "clock.h"
 #include "face_draw.h"
 #include "face_state.h"
 
@@ -10,7 +11,6 @@
 
 static Window *s_window;
 static Layer *s_canvas;
-static GFont s_clock_font;
 static FaceState s_state;
 
 static void prv_update_steps(void) {
@@ -122,11 +122,11 @@ static void prv_restore_state(void) {
 }
 
 static void prv_draw_canvas(Layer *layer, GContext *ctx) {
-  face_draw(ctx, &s_state, s_clock_font, time(NULL));
+  face_draw(ctx, &s_state, time(NULL));
 }
 
 static void prv_load_window(Window *window) {
-  s_clock_font = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_CLOCK_88));
+  clock_load();
 
   Layer *root = window_get_root_layer(window);
   s_canvas = layer_create(layer_get_bounds(root));
@@ -136,7 +136,7 @@ static void prv_load_window(Window *window) {
 
 static void prv_unload_window(Window *window) {
   layer_destroy(s_canvas);
-  fonts_unload_custom_font(s_clock_font);
+  clock_unload();
 }
 
 static void prv_init(void) {
