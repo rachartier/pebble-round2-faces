@@ -2,7 +2,7 @@
 
 Three watchfaces for the Pebble Round 2 (`gabbro`, 260 x 260 round display): time, date, weather, next calendar event, steps and battery. The text on the watch and in the settings is in French.
 
-Each block of the agenda is an event, as long as it lasts: in the colour of the face for the work calendar, in orange or blue for the others, vivid for the one written on the face (the one in progress, else the next) and pale for the rest. The small arc at the bottom of the screen is the battery.
+Each block of the agenda is an event, as long as it lasts: in the colour of the face for the main calendar, in orange or blue for the others, vivid for the one written on the face (the one in progress, else the next) and pale for the rest. The small arc at the bottom of the screen is the battery.
 
 On Billet and Colonnes, the agenda goes around the screen: the events of the next 11 hours are placed where the hour hand of a clock would point, and a black mark shows the current time. It can be turned off in the settings.
 
@@ -66,7 +66,7 @@ The other settings, in the order of the page:
 | `Mode nuit` | On Horizon only, on by default: the sky turns dark blue between sunset and sunrise. |
 | `Ligne du bas` | The steps (default), the event after the one on the face, or nothing. Colonnes only has room for the time of that event. |
 | `Afficher l'agenda` | On by default. Without the blocks, the current or next event stays written on the face. |
-| `Calendrier professionnel` | The calendar whose events have the colour of the face, `Calendar` by default. A calendar appears in the list once one of its events is among the next ten. |
+| `Calendrier principal` | The calendar whose events have the colour of the face, `Calendar` by default. A calendar appears in the list once one of its events is among the next ten. |
 
 The weather comes from the first place in the Weather list of the Pebble app. Events come from the calendars enabled in the app.
 

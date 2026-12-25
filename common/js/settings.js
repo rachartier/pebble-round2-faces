@@ -42,7 +42,7 @@ var SHOW_AGENDA = {
 var WORK_CALENDAR = {
   type: 'select',
   messageKey: 'WORK_CALENDAR',
-  label: 'Calendrier professionnel',
+  label: 'Calendrier principal',
   description: 'À la couleur de la face, les autres en orange ou en bleu.',
   defaultValue: DEFAULT_WORK_CALENDAR,
   options: calendarOptions([DEFAULT_WORK_CALENDAR])
