@@ -1,6 +1,6 @@
 # pebble-round2-faces
 
-Three watchfaces for the Pebble Round 2 (`gabbro`, 260 x 260 round display): time, date, weather, next calendar event, steps and battery. The text on the watch and in the settings is in French.
+Four watchfaces for the Pebble Round 2 (`gabbro`, 260 x 260 round display): time, date, weather, next calendar event, steps and battery. The text on the watch and in the settings is in French.
 
 ## Faces
 
@@ -22,6 +22,12 @@ Black and white until an event is less than an hour away: the bottom then turns 
 
 ![Rappel at rest and before an event](docs/rappel.png)
 
+### Colonnes
+
+The time in large digits on the left, the day on the right. The line between them is the battery gauge.
+
+![Colonnes by day and by night](docs/colonnes.png)
+
 ## Requirements
 
 - A Pebble Round 2 and the Pebble app 2.0.0 or later, which provides the weather and the calendar
@@ -35,7 +41,7 @@ Black and white until an event is less than an hour away: the bottom then turns 
 
 ```sh
 git clone https://github.com/rachartier/pebble-round2-faces.git
-cd pebble-round2-faces/horizon   # or billet, rappel
+cd pebble-round2-faces/horizon   # or billet, rappel, colonnes
 npm install
 pebble build
 ```
@@ -53,7 +59,7 @@ Pick the colour in the settings of the face, in the Pebble app.
 | Face | Colours |
 | --- | --- |
 | Horizon | blue (default), teal, brick, amber, light green |
-| Billet, Rappel | blue (default), teal, brick |
+| Billet, Rappel, Colonnes | blue (default), teal, brick |
 
 Horizon also has a night mode (`Mode nuit`, on by default): the sky turns dark blue between sunset and sunrise.
 
