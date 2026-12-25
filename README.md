@@ -2,23 +2,27 @@
 
 Three watchfaces for the Pebble Round 2 (`gabbro`, 260 x 260 round display): time, date, weather, next calendar event, steps and battery. The text on the watch and in the settings is in French.
 
+Each block of the agenda is an event, as long as it lasts: coloured for the one written on the face, grey for the others. The small arc at the bottom of the screen is the battery.
+
+On Billet and Colonnes, the agenda goes around the screen: the events of the next 11 hours are placed where the hour hand of a clock would point, and a black mark shows the current time. It can be turned off in the settings.
+
 ## Faces
 
 ### Horizon
 
-The weather icon follows the sun, then the moon, along the arc. The horizon line is the battery gauge.
+The weather icon follows the sun, then the moon, along the arc. The events hang from the horizon, from 30 minutes ago to 3 h 30 ahead: the triangle marks the current time, and a small tick each full hour between the events.
 
 ![Horizon by day and by night](docs/horizon.png)
 
 ### Billet
 
-White background with the time in colour. The line under the time is the battery gauge. When an event is less than an hour away, the bottom fills with the colour and counts down the minutes.
+White background with the time in colour, and the events around the screen.
 
-![Billet by day, and at night before an event](docs/billet.png)
+![Billet by day and by night](docs/billet.png)
 
 ### Colonnes
 
-The time in large digits on the left, the day on the right. The line between them is the battery gauge.
+The time in large digits on the left, the day on the right, and the events around the screen.
 
 ![Colonnes by day and by night](docs/colonnes.png)
 
@@ -56,6 +60,8 @@ Pick the colour in the settings of the face, in the Pebble app.
 | Billet, Colonnes | blue (default), teal, brick |
 
 Horizon also has a night mode (`Mode nuit`, on by default): the sky turns dark blue between sunset and sunrise.
+
+Billet and Colonnes can hide the agenda around the screen (`Agenda autour de l'écran`, on by default). The event stays written on the face.
 
 The weather comes from the first place in the Weather list of the Pebble app. Events come from the calendars enabled in the app.
 

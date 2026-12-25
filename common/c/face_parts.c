@@ -78,6 +78,11 @@ bool parts_event_is_running(const CalendarEvent *event, time_t now) {
   return event->state == EVENT_SET && !event->all_day && event->start <= now && now < event->end;
 }
 
+bool parts_slot_is_event(const TimeSlot *slot, const CalendarEvent *event) {
+  return event->state == EVENT_SET && !event->all_day && slot->start == event->start &&
+         slot->end == event->end;
+}
+
 void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top) {
   char text[sizeof(event->title) + 16];
   if (event->state == EVENT_UNAVAILABLE) {

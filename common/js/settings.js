@@ -20,4 +20,13 @@ function settings(faceName, colorLabel, colors, extraItems) {
   ];
 }
 
+/** Lets the user hide the events around the screen, on the faces that show them there. */
+settings.DAY_RING = {
+  type: 'toggle',
+  messageKey: 'DAY_RING',
+  label: 'Agenda autour de l\'écran',
+  description: 'Les rendez-vous des 11 prochaines heures, placés comme sur un cadran.',
+  defaultValue: true
+};
+
 module.exports = settings;

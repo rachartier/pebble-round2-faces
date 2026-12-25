@@ -18,6 +18,15 @@ function event(name, start, end, allDay = false) {
   };
 }
 
+// What the watch reads: consecutive little-endian 32-bit times.
+function packed(...events) {
+  const times = events.flatMap(({ properties }) =>
+    [properties.starts_at.timestamp.value, properties.ends_at.timestamp.value]);
+  const buffer = Buffer.alloc(times.length * 4);
+  times.forEach((time, i) => buffer.writeInt32LE(time, i * 4));
+  return [...buffer];
+}
+
 const christmasEve = event('La veille de Noël', '2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z', true);
 const inProgress = event('Atelier', '2026-12-24T12:00:00+01:00', '2026-12-24T18:00:00+01:00');
 const dentist = event('Dentiste', '2026-12-24T14:00:00+01:00', '2026-12-24T15:00:00+01:00');
@@ -30,8 +39,39 @@ test('the next event to start wins over one in progress and an all-day one', () 
     EVENT_TITLE: 'Dentiste',
     EVENT_START: at('2026-12-24T14:00:00+01:00'),
     EVENT_END: at('2026-12-24T15:00:00+01:00'),
-    EVENT_ALL_DAY: 0
+    EVENT_ALL_DAY: 0,
+    SCHEDULE: packed(inProgress, dentist)
   });
+});
+
+test('an all-day event alone gives no schedule', () => {
+  assert.ok(!('SCHEDULE' in readings.eventPayload([christmasEve], now)));
+});
+
+test('the schedule leaves out events that are over and those too far ahead', () => {
+  const afterDentist = new Date('2026-12-24T15:00:00+01:00');
+  const payload = readings.eventPayload([inProgress, dentist, tomorrow], afterDentist);
+  assert.deepStrictEqual(payload.SCHEDULE, packed(inProgress));
+});
+
+test('the schedule goes past midnight, unlike the event of the face', () => {
+  const night = event('Train', '2026-12-25T00:30:00+01:00', '2026-12-25T02:00:00+01:00');
+  assert.deepStrictEqual(readings.eventPayload([night], new Date('2026-12-24T22:00:00+01:00')), {
+    EVENT_STATE: readings.EVENT_NONE,
+    SCHEDULE: packed(night)
+  });
+});
+
+test('the schedule stops 11 hours ahead', () => {
+  const start = dentist.properties.starts_at.timestamp.value;
+  const before = (hours, seconds) => new Date((start - hours * 3600 + seconds) * 1000);
+  assert.ok(!('SCHEDULE' in readings.eventPayload([dentist], before(11, 0))));
+  assert.ok('SCHEDULE' in readings.eventPayload([dentist], before(11, 1)));
+});
+
+test('the schedule stops at the ten slots of the watch', () => {
+  const payload = readings.eventPayload(Array(12).fill(dentist), now);
+  assert.deepStrictEqual(payload.SCHEDULE, packed(...Array(10).fill(dentist)));
 });
 
 test('an event in progress wins over an all-day one', () => {

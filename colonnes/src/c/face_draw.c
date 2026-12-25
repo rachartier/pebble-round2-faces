@@ -1,31 +1,24 @@
 #include "common/face_draw.h"
 
 #include "common/clock.h"
+#include "common/day_ring.h"
 #include "common/face_parts.h"
+#include "common/gauge.h"
 
-#define CLOCK_CENTER_X 76
+#define CLOCK_CENTER_X 87
 
-#define GAUGE_X 136
+#define SEPARATOR_X 143
+#define SEPARATOR_TOP 45
+#define SEPARATOR_LENGTH 170
 
-#define DAY_X 147
-#define DAY_WIDTH 92
+#define DAY_X 153
+#define DAY_WIDTH 86
 
 static void prv_draw_day_text(GContext *ctx, const char *text, const char *font_key, int top,
                               int height) {
   graphics_draw_text(ctx, text, fonts_get_system_font(font_key),
                      GRect(DAY_X, top, DAY_WIDTH, height), GTextOverflowModeTrailingEllipsis,
                      GTextAlignmentLeft, NULL);
-}
-
-// Separates two columns: a solid line for the charge, from the bottom, then dots.
-static void prv_draw_gauge(GContext *ctx, int battery_percent, int x, int top, int height) {
-  const int bottom = top + height;
-  const int charge_height = height * battery_percent / 100;
-  graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, GRect(x, bottom - charge_height, 3, charge_height), 0, GCornerNone);
-  for (int y = charge_height + 4; y <= height; y += 4) {
-    graphics_fill_rect(ctx, GRect(x + 1, bottom - y, 1, 2), 0, GCornerNone);
-  }
 }
 
 static void prv_draw_event(GContext *ctx, const CalendarEvent *event, time_t now) {
@@ -47,11 +40,15 @@ static void prv_draw_event(GContext *ctx, const CalendarEvent *event, time_t now
 }
 
 // The hours above the minutes, and the day beside them.
-static void prv_draw_columns(GContext *ctx, const FaceState *state, time_t now, const char *hours,
-                             const char *minutes) {
-  prv_draw_gauge(ctx, state->battery_percent, GAUGE_X, 45, 170);
-  clock_draw(ctx, hours, state->theme_color, CLOCK_CENTER_X, 59);
-  clock_draw(ctx, minutes, state->theme_color, CLOCK_CENTER_X, 136);
+static void prv_draw_columns(GContext *ctx, const FaceState *state, time_t now) {
+  graphics_context_set_fill_color(ctx, GColorBlack);
+  graphics_fill_rect(ctx, GRect(SEPARATOR_X, SEPARATOR_TOP, 2, SEPARATOR_LENGTH), 0, GCornerNone);
+
+  char clock[8];
+  parts_format_clock(clock, sizeof(clock), now);
+  clock[2] = '\0';  // splits "13:17" into the hours and the minutes
+  clock_draw(ctx, clock, state->theme_color, CLOCK_CENTER_X, 59);
+  clock_draw(ctx, clock + 3, state->theme_color, CLOCK_CENTER_X, 136);
 
   char text[24];
   graphics_context_set_text_color(ctx, GColorBlack);
@@ -69,15 +66,15 @@ static void prv_draw_columns(GContext *ctx, const FaceState *state, time_t now, 
 }
 
 // Everything above the preview of the next event, which would hide the minutes otherwise.
-static void prv_draw_compact(GContext *ctx, const FaceState *state, time_t now, const char *hours,
-                             const char *minutes) {
+static void prv_draw_compact(GContext *ctx, const FaceState *state, time_t now) {
   if (parts_weather_is_fresh(&state->weather, now)) {
     parts_draw_weather(ctx, &state->weather, now, GTextAlignmentCenter, FACE_CENTER_X, 34);
   }
   parts_draw_date(ctx, now, 51);
-  prv_draw_gauge(ctx, state->battery_percent, FACE_CENTER_X - 1, 87, 65);
-  clock_draw(ctx, hours, state->theme_color, 71, 87);
-  clock_draw(ctx, minutes, state->theme_color, 190, 87);
+
+  char clock[8];
+  parts_format_clock(clock, sizeof(clock), now);
+  clock_draw(ctx, clock, state->theme_color, FACE_CENTER_X, 87);
 }
 
 void face_draw(GContext *ctx, const FaceState *state, time_t now) {
@@ -85,12 +82,13 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   graphics_fill_rect(ctx, GRect(0, 0, 260, 260), 0, GCornerNone);
   graphics_context_set_text_color(ctx, GColorBlack);
 
-  char clock[8];
-  parts_format_clock(clock, sizeof(clock), now);
-  clock[2] = '\0';  // splits "13:17" into the hours and the minutes
-  if (state->bottom_covered) {
-    prv_draw_compact(ctx, state, now, clock, clock + 3);
-  } else {
-    prv_draw_columns(ctx, state, now, clock, clock + 3);
+  if (state->day_ring) {
+    day_ring_draw(ctx, state, now);
   }
+  if (state->bottom_covered) {
+    prv_draw_compact(ctx, state, now);
+  } else {
+    prv_draw_columns(ctx, state, now);
+  }
+  gauge_draw(ctx, state->battery_percent, state->day_ring, GColorBlack, GColorWhite);
 }

@@ -2,6 +2,11 @@
 
 #include <pebble.h>
 
-// Fills the sky and the ground of a 260x260 screen, separated by the battery gauge: a black line
-// with a rounded end for the charge, lying on a thinner grey rail.
-void horizon_draw(GContext *ctx, GColor sky, int battery_percent);
+#define HORIZON_WIDTH 260
+
+// Fills the sky and the ground of a 260x260 screen, separated by a black line. `hanging` holds,
+// for each column, the colour of the block that hangs under the line, or GColorClear.
+void horizon_draw(GContext *ctx, GColor sky, const GColor hanging[HORIZON_WIDTH]);
+
+// The row of the middle of the line.
+int horizon_y(int x);

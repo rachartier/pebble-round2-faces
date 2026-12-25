@@ -8,6 +8,8 @@
 #define PERSIST_KEY_WEATHER 2
 #define PERSIST_KEY_EVENT 3
 #define PERSIST_KEY_NIGHT_SKY 4
+#define PERSIST_KEY_SCHEDULE 5
+#define PERSIST_KEY_DAY_RING 6
 
 static Window *s_window;
 static Layer *s_canvas;
@@ -102,6 +104,17 @@ static void prv_read_event(DictionaryIterator *message) {
   }
   s_state.event = event;
   persist_write_data(PERSIST_KEY_EVENT, &s_state.event, sizeof(s_state.event));
+
+  // The phone leaves it out when it is empty.
+  Schedule schedule = {.count = 0};
+  const Tuple *slots = dict_find(message, MESSAGE_KEY_SCHEDULE);
+  if (slots) {
+    const int count = slots->length / sizeof(TimeSlot);
+    schedule.count = count < SCHEDULE_MAX_SLOTS ? count : SCHEDULE_MAX_SLOTS;
+    memcpy(schedule.slots, slots->value->data, schedule.count * sizeof(TimeSlot));
+  }
+  s_state.schedule = schedule;
+  persist_write_data(PERSIST_KEY_SCHEDULE, &s_state.schedule, sizeof(s_state.schedule));
 }
 
 static void prv_handle_message(DictionaryIterator *message, void *context) {
@@ -114,6 +127,11 @@ static void prv_handle_message(DictionaryIterator *message, void *context) {
   if (night_sky) {
     s_state.night_sky = night_sky->value->int32 != 0;
     persist_write_bool(PERSIST_KEY_NIGHT_SKY, s_state.night_sky);
+  }
+  const Tuple *day_ring = dict_find(message, MESSAGE_KEY_DAY_RING);
+  if (day_ring) {
+    s_state.day_ring = day_ring->value->int32 != 0;
+    persist_write_bool(PERSIST_KEY_DAY_RING, s_state.day_ring);
   }
   prv_read_weather(message);
   prv_read_event(message);
@@ -133,8 +151,11 @@ static void prv_restore_state(void) {
                         : GColorBlue;
   s_state.night_sky = !persist_exists(PERSIST_KEY_NIGHT_SKY) ||
                       persist_read_bool(PERSIST_KEY_NIGHT_SKY);
+  s_state.day_ring = !persist_exists(PERSIST_KEY_DAY_RING) ||
+                     persist_read_bool(PERSIST_KEY_DAY_RING);
   prv_restore(PERSIST_KEY_WEATHER, &s_state.weather, sizeof(s_state.weather));
   prv_restore(PERSIST_KEY_EVENT, &s_state.event, sizeof(s_state.event));
+  prv_restore(PERSIST_KEY_SCHEDULE, &s_state.schedule, sizeof(s_state.schedule));
 }
 
 static void prv_draw_canvas(Layer *layer, GContext *ctx) {

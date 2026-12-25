@@ -35,13 +35,29 @@ typedef struct {
   bool all_day;
 } CalendarEvent;
 
+#define SCHEDULE_MAX_SLOTS 10
+
+// Two consecutive 32-bit times: also how js/readings.js packs them.
+typedef struct {
+  int32_t start;
+  int32_t end;
+} TimeSlot;
+
+// The events of the next hours, and the one in progress, without the all-day ones.
+typedef struct {
+  int count;
+  TimeSlot slots[SCHEDULE_MAX_SLOTS];
+} Schedule;
+
 typedef struct {
   Weather weather;
   CalendarEvent event;
+  Schedule schedule;
   int steps;  // -1 when health data is not accessible
   int battery_percent;
   bool phone_connected;
   bool bottom_covered;  // by Pebble's preview of the next event, from row 162 to row 218
   GColor theme_color;
+  bool day_ring;   // whether the day ring is shown; Horizon has none
   bool night_sky;  // whether the sky turns dark at night; only Horizon has a sky
 } FaceState;

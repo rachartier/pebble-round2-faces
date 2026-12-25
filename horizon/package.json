@@ -52,7 +52,9 @@
       "EVENT_END",
       "EVENT_ALL_DAY",
       "REQUEST_UPDATE",
-      "NIGHT_SKY"
+      "NIGHT_SKY",
+      "SCHEDULE",
+      "DAY_RING"
     ],
     "resources": {
       "media": [

@@ -20,6 +20,12 @@ var EVENT_SET = 2;
 
 var MAX_TITLE_LENGTH = 40;
 
+// Mirrors SCHEDULE_MAX_SLOTS in face_state.h.
+var MAX_SLOTS = 10;
+
+// Mirrors WINDOW_SECONDS in day_ring.c.
+var SCHEDULE_HOURS = 11;
+
 function shapeOf(instance, property, shape) {
   var shapes = instance.properties[property];
   return shapes && shapes[shape];
@@ -81,16 +87,30 @@ function truncateTitle(title) {
   return title.slice(0, MAX_TITLE_LENGTH).replace(/[\uD800-\uDBFF]$/, '');
 }
 
+function toBytes(seconds) {
+  return [seconds & 255, (seconds >> 8) & 255, (seconds >> 16) & 255, (seconds >> 24) & 255];
+}
+
+// The start and the end of each event, as little-endian 32-bit times.
+function packSlots(events) {
+  return events.slice(0, MAX_SLOTS).reduce(function(bytes, event) {
+    return bytes.concat(toBytes(event.start), toBytes(event.end));
+  }, []);
+}
+
 /**
  * Payload for the event worth showing today: the next one to start, else the one in progress,
- * else an all-day one. Expects instances soonest first, as the calendar plugin serves them.
+ * else an all-day one. SCHEDULE has the times of the events of the next hours,
+ * past midnight too, except all-day ones.
+ * Expects instances soonest first, as the calendar plugin serves them.
  */
 function eventPayload(instances, now) {
   var nowSeconds = now.getTime() / 1000;
   var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() / 1000;
-  var today = instances.map(toEvent).filter(function(event) {
-    return event && event.start < tomorrow && event.end > nowSeconds;
+  var upcoming = instances.map(toEvent).filter(function(event) {
+    return event && event.end > nowSeconds;
   });
+  var today = upcoming.filter(function(event) { return event.start < tomorrow; });
 
   function first(matches) {
     return today.filter(matches)[0];
@@ -99,16 +119,19 @@ function eventPayload(instances, now) {
     first(function(e) { return !e.allDay; }) ||
     today[0];
 
-  if (!event) {
-    return { EVENT_STATE: EVENT_NONE };
-  }
-  return {
+  var payload = event ? {
     EVENT_STATE: EVENT_SET,
     EVENT_TITLE: truncateTitle(event.title),
     EVENT_START: event.start,
     EVENT_END: event.end,
     EVENT_ALL_DAY: event.allDay ? 1 : 0
-  };
+  } : { EVENT_STATE: EVENT_NONE };
+  var scheduleEnd = nowSeconds + SCHEDULE_HOURS * 60 * 60;
+  var timed = upcoming.filter(function(e) { return !e.allDay && e.start < scheduleEnd; });
+  if (timed.length > 0) {
+    payload.SCHEDULE = packSlots(timed);
+  }
+  return payload;
 }
 
 module.exports = {
