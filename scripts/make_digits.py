@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["freetype-py==2.5.1", "pillow>=10"]
 # ///
-"""Draws the smoothed digits of the clock into common/images/digits.png.
+"""Draws the smoothed digits of the clock into common/images.
 
 Usage: uv run scripts/make_digits.py
 
@@ -11,6 +11,7 @@ this again after changing the font or a constant below, then copy the constants 
 advances to common/c/clock.c.
 """
 
+from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 
@@ -19,15 +20,10 @@ from PIL import Image
 
 COMMON = Path(__file__).resolve().parent.parent / "common"
 FONT = COMMON / "fonts" / "Rajdhani-Bold.ttf"
-SHEET = COMMON / "images" / "digits.png"
 
-FONT_SIZE = 88
 GLYPHS = "0123456789:"
-CELL_WIDTH = 56
-CELL_HEIGHT = 60
 # Where the pen starts in a cell: some digits reach a little left of it.
 ORIGIN_X = 4
-BASELINE = 58
 
 # FreeType measures in 1/64 px.
 UNIT = 64
@@ -35,6 +31,23 @@ UNIT = 64
 MIN_EDGE = 5 * UNIT
 # Pebble has four levels of transparency.
 MAX_LEVEL = 3
+
+
+@dataclass(frozen=True)
+class Sheet:
+    """A picture of all the glyphs, side by side in cells of the same size."""
+
+    file_name: str
+    font_size: int
+    cell_width: int
+    cell_height: int
+    baseline: int
+
+
+SHEETS = [
+    Sheet("digits.png", font_size=88, cell_width=56, cell_height=60, baseline=58),
+    Sheet("digits_large.png", font_size=100, cell_width=64, cell_height=68, baseline=66),
+]
 
 
 def snapped_positions(
@@ -63,7 +76,7 @@ def snap(position: int, snapped: dict[int, int]) -> int:
     raise ValueError(f"{position} is outside the outline")
 
 
-def draw_glyph(face: freetype.Face, glyph: str) -> tuple[Image.Image, int]:
+def draw_glyph(face: freetype.Face, glyph: str, sheet: Sheet) -> tuple[Image.Image, int]:
     """Returns the cell of a glyph, as levels of opacity, and the advance to the next one."""
     face.load_char(glyph, freetype.FT_LOAD_TARGET_MONO)
     slot = face.glyph
@@ -81,10 +94,11 @@ def draw_glyph(face: freetype.Face, glyph: str) -> tuple[Image.Image, int]:
     slot.render(freetype.FT_RENDER_MODE_NORMAL)
 
     bitmap = slot.bitmap
-    left, top = ORIGIN_X + slot.bitmap_left, BASELINE - slot.bitmap_top
-    if left < 0 or top < 0 or left + bitmap.width > CELL_WIDTH or top + bitmap.rows > CELL_HEIGHT:
-        raise SystemExit(f"'{glyph}' does not fit in its cell: change the cell constants")
-    cell = Image.new("P", (CELL_WIDTH, CELL_HEIGHT), 0)
+    left, top = ORIGIN_X + slot.bitmap_left, sheet.baseline - slot.bitmap_top
+    right, bottom = left + bitmap.width, top + bitmap.rows
+    if left < 0 or top < 0 or right > sheet.cell_width or bottom > sheet.cell_height:
+        raise SystemExit(f"'{glyph}' does not fit in its cell: change {sheet}")
+    cell = Image.new("P", (sheet.cell_width, sheet.cell_height), 0)
     for y in range(bitmap.rows):
         for x in range(bitmap.width):
             coverage = bitmap.buffer[y * bitmap.pitch + x]
@@ -92,22 +106,28 @@ def draw_glyph(face: freetype.Face, glyph: str) -> tuple[Image.Image, int]:
     return cell, advance
 
 
-def main() -> None:
-    """Writes the sheet and prints the advances."""
-    face = freetype.Face(str(FONT))
-    face.set_pixel_sizes(0, FONT_SIZE)
-    sheet = Image.new("P", (CELL_WIDTH * len(GLYPHS), CELL_HEIGHT), 0)
-    sheet.putpalette([255] * 3 * (MAX_LEVEL + 1))
+def draw_sheet(face: freetype.Face, sheet: Sheet) -> list[int]:
+    """Writes the picture of a sheet and returns the advance of each glyph."""
+    face.set_pixel_sizes(0, sheet.font_size)
+    picture = Image.new("P", (sheet.cell_width * len(GLYPHS), sheet.cell_height), 0)
+    picture.putpalette([255] * 3 * (MAX_LEVEL + 1))
     advances = []
     for index, glyph in enumerate(GLYPHS):
-        cell, advance = draw_glyph(face, glyph)
-        sheet.paste(cell, (index * CELL_WIDTH, 0))
+        cell, advance = draw_glyph(face, glyph, sheet)
+        picture.paste(cell, (index * sheet.cell_width, 0))
         advances.append(advance)
 
-    SHEET.parent.mkdir(exist_ok=True)
     opacities = bytes(level * 255 // MAX_LEVEL for level in range(MAX_LEVEL + 1))
-    sheet.save(SHEET, transparency=opacities, bits=2)
-    print(f"{SHEET}\nadvances: {', '.join(map(str, advances))}")
+    picture.save(COMMON / "images" / sheet.file_name, transparency=opacities, bits=2)
+    return advances
+
+
+def main() -> None:
+    """Writes the sheets and prints their advances."""
+    face = freetype.Face(str(FONT))
+    for sheet in SHEETS:
+        advances = draw_sheet(face, sheet)
+        print(f"{sheet.file_name} advances: {', '.join(map(str, advances))}")
 
 
 if __name__ == "__main__":

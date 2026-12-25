@@ -72,7 +72,7 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   char text[24];
   graphics_context_set_text_color(ctx, ink);
   parts_format_clock(text, sizeof(text), now);
-  clock_draw(ctx, text, ink, 85);
+  clock_draw(ctx, text, ink, FACE_CENTER_X, 85);
 
   const struct tm *today = localtime(&now);
   if (weather_is_fresh) {

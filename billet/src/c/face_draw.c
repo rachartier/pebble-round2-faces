@@ -32,7 +32,7 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
 
   char text[8];
   parts_format_clock(text, sizeof(text), now);
-  clock_draw(ctx, text, state->theme_color, 94);
+  clock_draw(ctx, text, state->theme_color, FACE_CENTER_X, 94);
 
   graphics_context_set_text_color(ctx, GColorBlack);
   prv_draw_gauge(ctx, state->battery_percent);
