@@ -34,7 +34,8 @@ static void prv_draw_arc(GContext *ctx, int inset, int thickness, int32_t from, 
                        from, to);
 }
 
-static void prv_draw_block(GContext *ctx, const TimeSlot *slot, time_t now, GColor color) {
+static void prv_draw_block(GContext *ctx, const TimeSlot *slot, time_t now,
+                           GColor theme_color) {
   const time_t window_end = now + WINDOW_SECONDS;
   const time_t start = slot->start > now ? slot->start : now;
   const time_t end = slot->end < window_end ? slot->end : window_end;
@@ -45,7 +46,8 @@ static void prv_draw_block(GContext *ctx, const TimeSlot *slot, time_t now, GCol
   // The gap separates events that follow each other. A short event keeps a visible sliver.
   const int32_t length = TRIG_MAX_ANGLE * ((end - start) / SECONDS_PER_MINUTE) / TURN_MINUTES - BLOCK_GAP;
   prv_draw_arc(ctx, BLOCK_INSET, BLOCK_THICKNESS, from,
-               from + (length > 2 * HALF_DEGREE ? length : 2 * HALF_DEGREE), color);
+               from + (length > 2 * HALF_DEGREE ? length : 2 * HALF_DEGREE),
+               parts_slot_color(slot, theme_color));
 }
 
 void day_ring_draw(GContext *ctx, const FaceState *state, time_t now) {
@@ -59,10 +61,10 @@ void day_ring_draw(GContext *ctx, const FaceState *state, time_t now) {
   const TimeSlot *shown = NULL;
   for (int i = 0; i < state->schedule.count; i++) {
     const TimeSlot *slot = &state->schedule.slots[i];
-    if (parts_slot_is_event(slot, &state->event)) {
+    if (slot->is_shown) {
       shown = slot;
     } else {
-      prv_draw_block(ctx, slot, now, GColorLightGray);
+      prv_draw_block(ctx, slot, now, state->theme_color);
     }
   }
   if (shown) {

@@ -88,7 +88,7 @@ static void prv_draw_landscape(GContext *ctx, const FaceState *state, time_t now
   const int count = timeline_find_blocks(state, now, LINE_LENGTH, blocks);
   for (int i = 0; i < count; i++) {
     for (int x = blocks[i].from; x < blocks[i].to; x++) {
-      hanging[LINE_LEFT + x] = timeline_block_color(&blocks[i], state->theme_color);
+      hanging[LINE_LEFT + x] = blocks[i].color;
     }
   }
   horizon_draw(ctx, sky, hanging);

@@ -7,6 +7,8 @@
 // Keeps the second line, lower in the circle, clear of the day ring.
 #define TWO_LINES_WIDTH 176
 #define WEATHER_TEXT_GAP 5
+// Out of 24. Far from the vivid colours, yet visible on white.
+#define PALE_LIGHTNESS 13
 
 const char *const PARTS_WEEKDAYS[7] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
 
@@ -80,9 +82,35 @@ bool parts_event_is_running(const CalendarEvent *event, time_t now) {
   return event->state == EVENT_SET && !event->all_day && event->start <= now && now < event->end;
 }
 
-bool parts_slot_is_event(const TimeSlot *slot, const CalendarEvent *event) {
-  return event->state == EVENT_SET && !event->all_day && slot->start == event->start &&
-         slot->end == event->end;
+// The eye sees green as much lighter than red, and blue as darker.
+static int prv_lightness(GColor color) {
+  return 2 * color.r + 5 * color.g + color.b;
+}
+
+static GColor prv_pale(GColor color) {
+  while (prv_lightness(color) < PALE_LIGHTNESS) {
+    color.r = color.r < 3 ? color.r + 1 : 3;
+    color.g = color.g < 3 ? color.g + 1 : 3;
+    color.b = color.b < 3 ? color.b + 1 : 3;
+  }
+  return color;
+}
+
+GColor parts_slot_color(const TimeSlot *slot, GColor theme_color) {
+  GColor color;
+  if (slot->is_work) {
+    color = theme_color;
+    // A light colour would fade into the white behind the block.
+    while (gcolor_equal(gcolor_legible_over(color), GColorBlack)) {
+      color.r = color.r > 0 ? color.r - 1 : 0;
+      color.g = color.g > 0 ? color.g - 1 : 0;
+      color.b = color.b > 0 ? color.b - 1 : 0;
+    }
+  } else {
+    const bool cool_theme = theme_color.b > theme_color.r;
+    color = cool_theme ? GColorOrange : GColorBlue;
+  }
+  return slot->is_shown ? color : prv_pale(color);
 }
 
 static int prv_text_width(const char *text, GFont font) {

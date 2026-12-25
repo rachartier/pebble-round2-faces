@@ -37,10 +37,13 @@ typedef struct {
 
 #define SCHEDULE_MAX_SLOTS 10
 
-// Two consecutive 32-bit times: also how js/readings.js packs them.
+// Also how js/readings.js packs it.
 typedef struct {
   int32_t start;
   int32_t end;
+  uint8_t is_work;   // whether it comes from the work calendar of the user
+  uint8_t is_shown;  // whether it is the event that the face also writes
+  uint8_t unused[2];
 } TimeSlot;
 
 // The events of the next hours, and the one in progress, without the all-day ones.

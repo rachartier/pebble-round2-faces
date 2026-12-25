@@ -9,4 +9,4 @@ var NIGHT_SKY = {
 };
 
 module.exports = settings('Horizon', 'Couleur du ciel',
-  ['0000FF', '005555', 'AA0000', 'FFAA00', '55FF55'], [NIGHT_SKY]);
+  ['0000FF', '005555', 'AA0000', 'FFAA00', '55FF55'], [NIGHT_SKY, settings.WORK_CALENDAR]);

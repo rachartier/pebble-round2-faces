@@ -78,7 +78,8 @@ function toEvent(instance) {
     title: textOf(instance, 'name') || 'Sans titre',
     start: allDay ? utcDateAsLocalMidnight(start) : start,
     end: allDay ? utcDateAsLocalMidnight(end) : end,
-    allDay: allDay
+    allDay: allDay,
+    calendar: textOf(instance, 'calendar')
   };
 }
 
@@ -91,20 +92,27 @@ function toBytes(seconds) {
   return [seconds & 255, (seconds >> 8) & 255, (seconds >> 16) & 255, (seconds >> 24) & 255];
 }
 
-// The start and the end of each event, as little-endian 32-bit times.
-function packSlots(events) {
+function isSameName(a, b) {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+// Mirrors TimeSlot in face_state.h: little-endian 32-bit times, two flags and two unused bytes.
+function packSlots(events, shown, workCalendar) {
   return events.slice(0, MAX_SLOTS).reduce(function(bytes, event) {
-    return bytes.concat(toBytes(event.start), toBytes(event.end));
+    var isWork = event.calendar !== '' && isSameName(event.calendar, workCalendar);
+    return bytes.concat(toBytes(event.start), toBytes(event.end),
+      [isWork ? 1 : 0, event === shown ? 1 : 0, 0, 0]);
   }, []);
 }
 
 /**
  * Payload for the event worth showing today: the one in progress, else the next one to start,
  * else an all-day one. Among several in progress, the last to start.
- * SCHEDULE has the times of the events of the next hours, past midnight too, except all-day ones.
+ * SCHEDULE has the events of the next hours, past midnight too, except all-day ones. Those of the
+ * calendar named `workCalendar` are marked as work.
  * Expects instances soonest first, as the calendar plugin serves them.
  */
-function eventPayload(instances, now) {
+function eventPayload(instances, now, workCalendar) {
   var nowSeconds = now.getTime() / 1000;
   var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() / 1000;
   var upcoming = instances.map(toEvent).filter(function(event) {
@@ -126,7 +134,7 @@ function eventPayload(instances, now) {
   var scheduleEnd = nowSeconds + SCHEDULE_HOURS * 60 * 60;
   var timed = upcoming.filter(function(e) { return !e.allDay && e.start < scheduleEnd; });
   if (timed.length > 0) {
-    payload.SCHEDULE = packSlots(timed);
+    payload.SCHEDULE = packSlots(timed, event, workCalendar);
   }
   return payload;
 }

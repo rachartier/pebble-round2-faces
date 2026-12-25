@@ -29,4 +29,15 @@ settings.DAY_RING = {
   defaultValue: true
 };
 
+/** The calendar whose events have the colour of the theme. Read on the phone: the watch ignores it. */
+settings.WORK_CALENDAR = {
+  type: 'input',
+  messageKey: 'WORK_CALENDAR',
+  label: 'Calendrier professionnel',
+  description: 'Son nom dans la liste des calendriers de l\'app Pebble. Ses rendez-vous ont ' +
+    'la couleur choisie plus haut, les autres sont en orange ou en bleu. Le changement prend jusqu\'à une minute.',
+  defaultValue: 'Calendar',
+  attributes: { maxlength: 60 }
+};
+
 module.exports = settings;

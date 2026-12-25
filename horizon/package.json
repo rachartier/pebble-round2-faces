@@ -54,7 +54,8 @@
       "REQUEST_UPDATE",
       "NIGHT_SKY",
       "SCHEDULE",
-      "DAY_RING"
+      "DAY_RING",
+      "WORK_CALENDAR"
     ],
     "resources": {
       "media": [

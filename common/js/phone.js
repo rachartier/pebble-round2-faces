@@ -1,4 +1,5 @@
 var readings = require('./readings');
+var settings = require('./settings');
 
 var EVENT_REFRESH_MS = 60 * 1000;
 
@@ -28,12 +29,18 @@ function send() {
   });
 }
 
+function workCalendar() {
+  // Where Clay keeps the settings, once the user has saved them.
+  var saved = JSON.parse(localStorage.getItem('clay-settings')) || {};
+  return 'WORK_CALENDAR' in saved ? saved.WORK_CALENDAR : settings.WORK_CALENDAR.defaultValue;
+}
+
 // Which event to show depends on the time as well as on the calendar.
 function refreshEvent() {
   if (!calendarInstances) {
     return;
   }
-  var next = readings.eventPayload(calendarInstances, new Date());
+  var next = readings.eventPayload(calendarInstances, new Date(), workCalendar());
   if (JSON.stringify(next) !== JSON.stringify(event)) {
     event = next;
     send();
@@ -69,7 +76,7 @@ function subscribeToCalendar() {
   Pebble.subscribeToSource({
     category: 'calendar',
     item: 'event',
-    properties: ['name', 'starts_at', 'ends_at', 'all_day'],
+    properties: ['name', 'starts_at', 'ends_at', 'all_day', 'calendar'],
     onData: function(update) {
       calendarInstances = update.instances;
       refreshEvent();

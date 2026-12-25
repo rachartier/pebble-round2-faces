@@ -37,8 +37,9 @@ void parts_draw_date(GContext *ctx, time_t now, int top);
 
 bool parts_event_is_running(const CalendarEvent *event, time_t now);
 
-// Whether `slot` has the times of the event that the face writes.
-bool parts_slot_is_event(const TimeSlot *slot, const CalendarEvent *event);
+// The theme colour for work and an opposite one for the rest, pale unless the face writes the
+// event. Stays visible on white.
+GColor parts_slot_color(const TimeSlot *slot, GColor theme_color);
 
 // Draws the event, or why there is none, in the largest font that fits.
 void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top);

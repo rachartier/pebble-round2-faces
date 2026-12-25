@@ -21,7 +21,8 @@ static int prv_position(time_t time, time_t window_start, int length) {
 
 int timeline_find_blocks(const FaceState *state, time_t now, int length, TimelineBlock *blocks) {
   const time_t window_start = now - PAST_SECONDS;
-  TimelineBlock shown = {.is_shown = false};
+  TimelineBlock shown;
+  bool has_shown = false;
   int count = 0;
   for (int i = 0; i < state->schedule.count; i++) {
     const TimeSlot *slot = &state->schedule.slots[i];
@@ -33,15 +34,16 @@ int timeline_find_blocks(const FaceState *state, time_t now, int length, Timelin
     const TimelineBlock block = {
       .from = from,
       .to = to < from + MIN_BLOCK_LENGTH ? from + MIN_BLOCK_LENGTH : to,
-      .is_shown = parts_slot_is_event(slot, &state->event),
+      .color = parts_slot_color(slot, state->theme_color),
     };
-    if (block.is_shown && !shown.is_shown) {
+    if (slot->is_shown) {
       shown = block;
+      has_shown = true;
     } else {
       blocks[count++] = block;
     }
   }
-  if (shown.is_shown) {
+  if (has_shown) {
     // Last, to stay in sight when events overlap.
     blocks[count++] = shown;
   }
@@ -65,24 +67,6 @@ void timeline_find_ticks(time_t now, int length, int ticks[TIMELINE_TICKS]) {
   for (int i = 0; i < TIMELINE_TICKS; i++) {
     ticks[i] = prv_position(window_start + until_hour + i * SECONDS_PER_HOUR, window_start, length);
   }
-}
-
-static int prv_darken_channel(int channel) {
-  return channel > 0 ? channel - 1 : 0;
-}
-
-GColor timeline_block_color(const TimelineBlock *block, GColor theme_color) {
-  if (!block->is_shown) {
-    return GColorLightGray;
-  }
-  // A light colour would fade into the white behind the block, and into the grey of the others.
-  GColor color = theme_color;
-  while (gcolor_equal(gcolor_legible_over(color), GColorBlack)) {
-    color.r = prv_darken_channel(color.r);
-    color.g = prv_darken_channel(color.g);
-    color.b = prv_darken_channel(color.b);
-  }
-  return color;
 }
 
 int timeline_now(int length) {

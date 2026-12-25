@@ -1,4 +1,4 @@
 var settings = require('./common/settings');
 
 module.exports = settings('Billet', 'Couleur de l\'heure', ['0000FF', '005555', 'AA0000'],
-  [settings.DAY_RING]);
+  [settings.DAY_RING, settings.WORK_CALENDAR]);
