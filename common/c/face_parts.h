@@ -40,6 +40,7 @@ bool parts_event_is_running(const CalendarEvent *event, time_t now);
 // Draws the event, or why there is none, in the largest font that fits.
 void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top);
 
-void parts_format_steps(char *buffer, size_t size, int steps);
+// Writes the steps, or that the phone is out of reach: the rest of the face may then be wrong.
+void parts_format_status(char *buffer, size_t size, const FaceState *state);
 
-void parts_draw_steps(GContext *ctx, int steps, int top);
+void parts_draw_status(GContext *ctx, const FaceState *state, int top);

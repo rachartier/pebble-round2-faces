@@ -42,6 +42,15 @@ static void prv_handle_tick(struct tm *tick_time, TimeUnits units_changed) {
   layer_mark_dirty(s_canvas);
 }
 
+static void prv_handle_connection(bool connected) {
+  s_state.phone_connected = connected;
+  if (connected) {
+    // What the phone sent while it was out of reach is lost.
+    prv_request_update();
+  }
+  layer_mark_dirty(s_canvas);
+}
+
 static void prv_handle_battery(BatteryChargeState charge) {
   s_state.battery_percent = charge.charge_percent;
   layer_mark_dirty(s_canvas);
@@ -152,6 +161,10 @@ static void prv_init(void) {
 
   prv_handle_battery(battery_state_service_peek());
   battery_state_service_subscribe(prv_handle_battery);
+  s_state.phone_connected = connection_service_peek_pebble_app_connection();
+  connection_service_subscribe((ConnectionHandlers){
+    .pebble_app_connection_handler = prv_handle_connection,
+  });
   tick_timer_service_subscribe(MINUTE_UNIT, prv_handle_tick);
 
   app_message_register_inbox_received(prv_handle_message);
@@ -161,6 +174,7 @@ static void prv_init(void) {
 static void prv_deinit(void) {
   tick_timer_service_unsubscribe();
   battery_state_service_unsubscribe();
+  connection_service_unsubscribe();
   window_destroy(s_window);
 }
 

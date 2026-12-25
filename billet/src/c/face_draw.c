@@ -63,6 +63,6 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
     prv_draw_reminder(ctx, &state->event, now, state->theme_color);
   } else {
     parts_draw_event(ctx, &state->event, now, 170);
-    parts_draw_steps(ctx, state->steps, 206);
+    parts_draw_status(ctx, state, 206);
   }
 }

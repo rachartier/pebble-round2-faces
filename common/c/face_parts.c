@@ -104,9 +104,12 @@ void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int
   }
 }
 
-void parts_format_steps(char *buffer, size_t size, int steps) {
-  if (steps < 0) {
-    snprintf(buffer, size, "-- pas");
+void parts_format_status(char *buffer, size_t size, const FaceState *state) {
+  const int steps = state->steps;
+  if (!state->phone_connected) {
+    snprintf(buffer, size, "hors ligne");
+  } else if (steps < 0) {
+    buffer[0] = '\0';
   } else if (steps >= 1000) {
     snprintf(buffer, size, "%d %03d pas", steps / 1000, steps % 1000);
   } else {
@@ -114,8 +117,11 @@ void parts_format_steps(char *buffer, size_t size, int steps) {
   }
 }
 
-void parts_draw_steps(GContext *ctx, int steps, int top) {
+void parts_draw_status(GContext *ctx, const FaceState *state, int top) {
   char text[24];
-  parts_format_steps(text, sizeof(text), steps);
-  parts_draw_centered(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_18), top, 24, 150);
+  parts_format_status(text, sizeof(text), state);
+  parts_draw_centered(ctx, text,
+                      fonts_get_system_font(state->phone_connected ? FONT_KEY_GOTHIC_18
+                                                                   : FONT_KEY_GOTHIC_18_BOLD),
+                      top, 24, 150);
 }

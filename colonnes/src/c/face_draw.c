@@ -68,6 +68,7 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
                        state->weather.code == WEATHER_UNKNOWN ? DAY_X : DAY_X - 4, 93);
   }
   prv_draw_event(ctx, &state->event, now);
-  parts_format_steps(text, sizeof(text), state->steps);
-  prv_draw_day_text(ctx, text, FONT_KEY_GOTHIC_18, 188, 24);
+  parts_format_status(text, sizeof(text), state);
+  prv_draw_day_text(ctx, text,
+                    state->phone_connected ? FONT_KEY_GOTHIC_18 : FONT_KEY_GOTHIC_18_BOLD, 188, 24);
 }
