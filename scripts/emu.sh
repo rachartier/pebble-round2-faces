@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
-  echo "Usage: $0 <horizon|billet> [--screenshot [path]]" >&2
+  echo "Usage: $0 <horizon|billet|rappel> [--screenshot [path]]" >&2
   exit 1
 fi
 FACE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../$1" && pwd)"
