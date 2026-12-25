@@ -38,9 +38,12 @@ static void prv_draw_event(GContext *ctx, const CalendarEvent *event, time_t now
   } else if (event->all_day) {
     prv_draw_day_text(ctx, event->title, FONT_KEY_GOTHIC_24_BOLD, 118, 56);
   } else {
-    char start[8];
-    parts_format_clock(start, sizeof(start), event->start);
-    prv_draw_day_text(ctx, start, FONT_KEY_GOTHIC_28_BOLD, 112, 32);
+    const bool running = parts_event_is_running(event, now);
+    char clock[8];
+    char text[12];
+    parts_format_clock(clock, sizeof(clock), running ? event->end : event->start);
+    snprintf(text, sizeof(text), "%s%s", running ? "fin " : "", clock);
+    prv_draw_day_text(ctx, text, FONT_KEY_GOTHIC_28_BOLD, 112, 32);
     prv_draw_day_text(ctx, event->title, FONT_KEY_GOTHIC_18_BOLD, 141, 40);
   }
 }

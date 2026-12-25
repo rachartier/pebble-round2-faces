@@ -35,6 +35,8 @@ void parts_draw_weather(GContext *ctx, const Weather *weather, time_t now,
 // Draws the date, such as "JEU 24 DÉC".
 void parts_draw_date(GContext *ctx, time_t now, int top);
 
+bool parts_event_is_running(const CalendarEvent *event, time_t now);
+
 // Draws the event, or why there is none, in the largest font that fits.
 void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top);
 

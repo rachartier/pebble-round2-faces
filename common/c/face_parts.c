@@ -74,6 +74,10 @@ void parts_draw_date(GContext *ctx, time_t now, int top) {
   parts_draw_centered(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), top, 32, 200);
 }
 
+bool parts_event_is_running(const CalendarEvent *event, time_t now) {
+  return event->state == EVENT_SET && !event->all_day && event->start <= now && now < event->end;
+}
+
 void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top) {
   char text[sizeof(event->title) + 16];
   if (event->state == EVENT_UNAVAILABLE) {
@@ -83,9 +87,10 @@ void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int
   } else if (event->all_day) {
     snprintf(text, sizeof(text), "%s", event->title);
   } else {
-    char start[8];
-    parts_format_clock(start, sizeof(start), event->start);
-    snprintf(text, sizeof(text), "%s · %s", start, event->title);
+    const bool running = parts_event_is_running(event, now);
+    char clock[8];
+    parts_format_clock(clock, sizeof(clock), running ? event->end : event->start);
+    snprintf(text, sizeof(text), "%s%s · %s", running ? "fin " : "", clock, event->title);
   }
 
   const GFont large = fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD);
