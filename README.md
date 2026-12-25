@@ -52,18 +52,21 @@ pebble install --phone <PHONE_IP>
 
 ## Settings
 
-Pick the colour in the settings of the face, in the Pebble app.
+Open the settings of the face in the Pebble app. Each face keeps its own.
 
 | Face | Colours |
 | --- | --- |
 | Horizon | blue (default), teal, brick, amber, light green |
 | Billet, Colonnes | blue (default), teal, brick |
 
-Horizon also has a night mode (`Mode nuit`, on by default): the sky turns dark blue between sunset and sunrise.
+The other settings, in the order of the page:
 
-Billet and Colonnes can hide the agenda around the screen (`Agenda autour de l'écran`, on by default). The current or next event stays written on the face.
-
-The events of the work calendar have the colour of the face (`Calendrier professionnel`, `Calendar` by default). Write its name as it appears in the list of calendars of the Pebble app.
+| Setting | Effect |
+| --- | --- |
+| `Mode nuit` | On Horizon only, on by default: the sky turns dark blue between sunset and sunrise. |
+| `Ligne du bas` | The steps (default), the event after the one on the face, or nothing. Colonnes only has room for the time of that event. |
+| `Afficher l'agenda` | On by default. Without the blocks, the current or next event stays written on the face. |
+| `Calendrier professionnel` | The calendar whose events have the colour of the face, `Calendar` by default. A calendar appears in the list once one of its events is among the next ten. |
 
 The weather comes from the first place in the Weather list of the Pebble app. Events come from the calendars enabled in the app.
 

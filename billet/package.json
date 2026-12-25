@@ -61,8 +61,11 @@
       "REQUEST_UPDATE",
       "NIGHT_SKY",
       "SCHEDULE",
-      "DAY_RING",
-      "WORK_CALENDAR"
+      "SHOW_AGENDA",
+      "WORK_CALENDAR",
+      "BOTTOM_LINE",
+      "NEXT_TITLE",
+      "NEXT_START"
     ],
     "resources": {
       "media": [

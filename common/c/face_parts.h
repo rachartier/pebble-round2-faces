@@ -44,7 +44,9 @@ GColor parts_slot_color(const TimeSlot *slot, GColor theme_color);
 // Draws the event, or why there is none, in the largest font that fits.
 void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top);
 
-// Writes the steps, or that the phone is out of reach: the rest of the face may then be wrong.
-void parts_format_status(char *buffer, size_t size, const FaceState *state);
+// Writes what the user chose for the bottom line, or that the phone is out of reach: the rest of
+// the face may then be wrong. `with_title` tells whether there is room for the title of an event.
+void parts_format_status(char *buffer, size_t size, const FaceState *state, time_t now,
+                         bool with_title);
 
-void parts_draw_status(GContext *ctx, const FaceState *state, int top);
+void parts_draw_status(GContext *ctx, const FaceState *state, time_t now, int top);

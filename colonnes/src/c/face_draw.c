@@ -59,7 +59,7 @@ static void prv_draw_columns(GContext *ctx, const FaceState *state, time_t now) 
                        state->weather.code == WEATHER_UNKNOWN ? DAY_X : DAY_X - 4, 93);
   }
   prv_draw_event(ctx, &state->event, now);
-  parts_format_status(text, sizeof(text), state);
+  parts_format_status(text, sizeof(text), state, now, false);
   prv_draw_day_text(ctx, text,
                     state->phone_connected ? FONT_KEY_GOTHIC_18 : FONT_KEY_GOTHIC_18_BOLD, 194, 24);
 }
@@ -81,7 +81,7 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   graphics_fill_rect(ctx, GRect(0, 0, 260, 260), 0, GCornerNone);
   graphics_context_set_text_color(ctx, GColorBlack);
 
-  if (state->day_ring) {
+  if (state->show_agenda) {
     day_ring_draw(ctx, state, now);
   }
   if (state->bottom_covered) {
@@ -89,5 +89,5 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   } else {
     prv_draw_columns(ctx, state, now);
   }
-  gauge_draw(ctx, state->battery_percent, state->day_ring, GColorBlack, GColorWhite);
+  gauge_draw(ctx, state->battery_percent, state->show_agenda, GColorBlack, GColorWhite);
 }

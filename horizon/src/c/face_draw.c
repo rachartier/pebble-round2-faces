@@ -85,7 +85,8 @@ static void prv_draw_landscape(GContext *ctx, const FaceState *state, time_t now
     hanging[x] = GColorClear;
   }
   TimelineBlock blocks[SCHEDULE_MAX_SLOTS];
-  const int count = timeline_find_blocks(state, now, LINE_LENGTH, blocks);
+  const int count =
+    state->show_agenda ? timeline_find_blocks(state, now, LINE_LENGTH, blocks) : 0;
   for (int i = 0; i < count; i++) {
     for (int x = blocks[i].from; x < blocks[i].to; x++) {
       hanging[LINE_LEFT + x] = blocks[i].color;
@@ -129,7 +130,7 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   graphics_context_set_text_color(ctx, GColorBlack);
   if (!state->bottom_covered) {
     parts_draw_event(ctx, &state->event, now, 174);
-    parts_draw_status(ctx, state, 212);
+    parts_draw_status(ctx, state, now, 212);
   }
   gauge_draw(ctx, state->battery_percent, false, GColorBlack, GColorWhite);
 }

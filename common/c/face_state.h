@@ -52,15 +52,30 @@ typedef struct {
   TimeSlot slots[SCHEDULE_MAX_SLOTS];
 } Schedule;
 
+// The event that starts after the one of CalendarEvent.
+typedef struct {
+  time_t start;  // 0 when there is none
+  char title[96];
+} NextEvent;
+
+// Mirrors BOTTOM_LINE in js/settings.js.
+typedef enum {
+  BOTTOM_LINE_STEPS = 0,
+  BOTTOM_LINE_NEXT_EVENT = 1,
+  BOTTOM_LINE_NOTHING = 2,
+} BottomLine;
+
 typedef struct {
   Weather weather;
   CalendarEvent event;
+  NextEvent next_event;
   Schedule schedule;
   int steps;  // -1 when health data is not accessible
   int battery_percent;
   bool phone_connected;
   bool bottom_covered;  // by Pebble's preview of the next event, from row 162 to row 218
   GColor theme_color;
-  bool day_ring;   // whether the day ring is shown; Horizon has none
-  bool night_sky;  // whether the sky turns dark at night; only Horizon has a sky
+  bool show_agenda;  // as blocks; the event is written in any case
+  bool night_sky;    // whether the sky turns dark at night; only Horizon has a sky
+  BottomLine bottom_line;
 } FaceState;

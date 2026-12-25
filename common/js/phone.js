@@ -29,10 +29,33 @@ function send() {
   });
 }
 
+function load(key, fallback) {
+  return JSON.parse(localStorage.getItem(key) || 'null') || fallback;
+}
+
 function workCalendar() {
   // Where Clay keeps the settings, once the user has saved them.
-  var saved = JSON.parse(localStorage.getItem('clay-settings')) || {};
-  return 'WORK_CALENDAR' in saved ? saved.WORK_CALENDAR : settings.WORK_CALENDAR.defaultValue;
+  var saved = load('clay-settings', {});
+  return 'WORK_CALENDAR' in saved ? saved.WORK_CALENDAR : settings.DEFAULT_WORK_CALENDAR;
+}
+
+// The app only gives the calendars of the next events, so the phone remembers those it has seen.
+function rememberCalendars(instances) {
+  var known = load('calendars', []);
+  var names = readings.calendarNames(instances).filter(function(name) {
+    return known.indexOf(name) === -1;
+  });
+  if (names.length > 0) {
+    localStorage.setItem('calendars', JSON.stringify(known.concat(names)));
+  }
+}
+
+function offerCalendars(clay) {
+  var names = load('calendars', []);
+  var chosen = workCalendar();
+  // Otherwise the page would show, then save, another choice.
+  var missing = chosen !== '' && names.indexOf(chosen) === -1;
+  settings.offerCalendars(clay.config, missing ? names.concat(chosen) : names);
 }
 
 // Which event to show depends on the time as well as on the calendar.
@@ -72,13 +95,15 @@ function subscribeToWeather() {
   });
 }
 
-function subscribeToCalendar() {
+function subscribeToCalendar(clay) {
   Pebble.subscribeToSource({
     category: 'calendar',
     item: 'event',
     properties: ['name', 'starts_at', 'ends_at', 'all_day', 'calendar'],
     onData: function(update) {
       calendarInstances = update.instances;
+      rememberCalendars(calendarInstances);
+      offerCalendars(clay);
       refreshEvent();
     },
     onError: function(err) {
@@ -92,8 +117,9 @@ function subscribeToCalendar() {
   });
 }
 
-/** Keeps the watch up to date with the weather and the calendar. */
-function start() {
+/** Keeps the watch up to date with the weather and the calendar, and the settings page of `clay`. */
+function start(clay) {
+  offerCalendars(clay);
   Pebble.addEventListener('ready', function() {
     if (!Pebble.subscribeToSource) {
       console.log('Plugins need the Pebble app 2.0.0 or later');
@@ -101,7 +127,7 @@ function start() {
       return;
     }
     subscribeToWeather();
-    subscribeToCalendar();
+    subscribeToCalendar(clay);
     refreshEventEveryMinute();
   });
 

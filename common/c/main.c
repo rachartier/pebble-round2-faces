@@ -9,7 +9,9 @@
 #define PERSIST_KEY_EVENT 3
 #define PERSIST_KEY_NIGHT_SKY 4
 #define PERSIST_KEY_SCHEDULE 5
-#define PERSIST_KEY_DAY_RING 6
+#define PERSIST_KEY_SHOW_AGENDA 6
+#define PERSIST_KEY_BOTTOM_LINE 7
+#define PERSIST_KEY_NEXT_EVENT 8
 
 static Window *s_window;
 static Layer *s_canvas;
@@ -105,7 +107,17 @@ static void prv_read_event(DictionaryIterator *message) {
   s_state.event = event;
   persist_write_data(PERSIST_KEY_EVENT, &s_state.event, sizeof(s_state.event));
 
-  // The phone leaves it out when it is empty.
+  // The phone leaves out what is empty.
+  NextEvent next_event = {.start = 0};
+  const Tuple *next_title = dict_find(message, MESSAGE_KEY_NEXT_TITLE);
+  const Tuple *next_start = dict_find(message, MESSAGE_KEY_NEXT_START);
+  if (next_title && next_start) {
+    next_event.start = next_start->value->int32;
+    snprintf(next_event.title, sizeof(next_event.title), "%s", next_title->value->cstring);
+  }
+  s_state.next_event = next_event;
+  persist_write_data(PERSIST_KEY_NEXT_EVENT, &s_state.next_event, sizeof(s_state.next_event));
+
   Schedule schedule = {.count = 0};
   const Tuple *slots = dict_find(message, MESSAGE_KEY_SCHEDULE);
   if (slots) {
@@ -128,10 +140,15 @@ static void prv_handle_message(DictionaryIterator *message, void *context) {
     s_state.night_sky = night_sky->value->int32 != 0;
     persist_write_bool(PERSIST_KEY_NIGHT_SKY, s_state.night_sky);
   }
-  const Tuple *day_ring = dict_find(message, MESSAGE_KEY_DAY_RING);
-  if (day_ring) {
-    s_state.day_ring = day_ring->value->int32 != 0;
-    persist_write_bool(PERSIST_KEY_DAY_RING, s_state.day_ring);
+  const Tuple *show_agenda = dict_find(message, MESSAGE_KEY_SHOW_AGENDA);
+  if (show_agenda) {
+    s_state.show_agenda = show_agenda->value->int32 != 0;
+    persist_write_bool(PERSIST_KEY_SHOW_AGENDA, s_state.show_agenda);
+  }
+  const Tuple *bottom_line = dict_find(message, MESSAGE_KEY_BOTTOM_LINE);
+  if (bottom_line) {
+    s_state.bottom_line = (BottomLine)bottom_line->value->int32;
+    persist_write_int(PERSIST_KEY_BOTTOM_LINE, s_state.bottom_line);
   }
   prv_read_weather(message);
   prv_read_event(message);
@@ -151,10 +168,13 @@ static void prv_restore_state(void) {
                         : GColorBlue;
   s_state.night_sky = !persist_exists(PERSIST_KEY_NIGHT_SKY) ||
                       persist_read_bool(PERSIST_KEY_NIGHT_SKY);
-  s_state.day_ring = !persist_exists(PERSIST_KEY_DAY_RING) ||
-                     persist_read_bool(PERSIST_KEY_DAY_RING);
+  s_state.show_agenda = !persist_exists(PERSIST_KEY_SHOW_AGENDA) ||
+                     persist_read_bool(PERSIST_KEY_SHOW_AGENDA);
+  // Reads as 0, the steps, before the first choice.
+  s_state.bottom_line = (BottomLine)persist_read_int(PERSIST_KEY_BOTTOM_LINE);
   prv_restore(PERSIST_KEY_WEATHER, &s_state.weather, sizeof(s_state.weather));
   prv_restore(PERSIST_KEY_EVENT, &s_state.event, sizeof(s_state.event));
+  prv_restore(PERSIST_KEY_NEXT_EVENT, &s_state.next_event, sizeof(s_state.next_event));
   prv_restore(PERSIST_KEY_SCHEDULE, &s_state.schedule, sizeof(s_state.schedule));
 }
 
@@ -200,7 +220,7 @@ static void prv_init(void) {
   tick_timer_service_subscribe(MINUTE_UNIT, prv_handle_tick);
 
   app_message_register_inbox_received(prv_handle_message);
-  app_message_open(512, 64);
+  app_message_open(640, 64);
 }
 
 static void prv_deinit(void) {

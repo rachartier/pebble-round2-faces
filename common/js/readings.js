@@ -19,6 +19,8 @@ var EVENT_NONE = 1;
 var EVENT_SET = 2;
 
 var MAX_TITLE_LENGTH = 60;
+// On a single line of the watch.
+var MAX_NEXT_TITLE_LENGTH = 30;
 
 // Mirrors SCHEDULE_MAX_SLOTS in face_state.h.
 var MAX_SLOTS = 10;
@@ -83,23 +85,19 @@ function toEvent(instance) {
   };
 }
 
-function truncateTitle(title) {
+function truncateTitle(title, length) {
   // The second pattern drops half an emoji left by the cut.
-  return title.slice(0, MAX_TITLE_LENGTH).replace(/[\uD800-\uDBFF]$/, '');
+  return title.slice(0, length).replace(/[\uD800-\uDBFF]$/, '');
 }
 
 function toBytes(seconds) {
   return [seconds & 255, (seconds >> 8) & 255, (seconds >> 16) & 255, (seconds >> 24) & 255];
 }
 
-function isSameName(a, b) {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
-}
-
 // Mirrors TimeSlot in face_state.h: little-endian 32-bit times, two flags and two unused bytes.
 function packSlots(events, shown, workCalendar) {
   return events.slice(0, MAX_SLOTS).reduce(function(bytes, event) {
-    var isWork = event.calendar !== '' && isSameName(event.calendar, workCalendar);
+    var isWork = event.calendar !== '' && event.calendar === workCalendar;
     return bytes.concat(toBytes(event.start), toBytes(event.end),
       [isWork ? 1 : 0, event === shown ? 1 : 0, 0, 0]);
   }, []);
@@ -108,6 +106,7 @@ function packSlots(events, shown, workCalendar) {
 /**
  * Payload for the event worth showing today: the one in progress, else the next one to start,
  * else an all-day one. Among several in progress, the last to start.
+ * NEXT_* is the event that starts after it, if any today.
  * SCHEDULE has the events of the next hours, past midnight too, except all-day ones. Those of the
  * calendar named `workCalendar` are marked as work.
  * Expects instances soonest first, as the calendar plugin serves them.
@@ -126,11 +125,16 @@ function eventPayload(instances, now, workCalendar) {
 
   var payload = event ? {
     EVENT_STATE: EVENT_SET,
-    EVENT_TITLE: truncateTitle(event.title),
+    EVENT_TITLE: truncateTitle(event.title, MAX_TITLE_LENGTH),
     EVENT_START: event.start,
     EVENT_END: event.end,
     EVENT_ALL_DAY: event.allDay ? 1 : 0
   } : { EVENT_STATE: EVENT_NONE };
+  var next = todayTimed.filter(function(e) { return e.start > nowSeconds && e !== event; })[0];
+  if (next) {
+    payload.NEXT_TITLE = truncateTitle(next.title, MAX_NEXT_TITLE_LENGTH);
+    payload.NEXT_START = next.start;
+  }
   var scheduleEnd = nowSeconds + SCHEDULE_HOURS * 60 * 60;
   var timed = upcoming.filter(function(e) { return !e.allDay && e.start < scheduleEnd; });
   if (timed.length > 0) {
@@ -139,10 +143,20 @@ function eventPayload(instances, now, workCalendar) {
   return payload;
 }
 
+/** Names of the calendars that the events come from, each once. */
+function calendarNames(instances) {
+  return instances.map(function(instance) {
+    return textOf(instance, 'calendar');
+  }).filter(function(name, i, names) {
+    return name !== '' && names.indexOf(name) === i;
+  });
+}
+
 module.exports = {
   EVENT_UNAVAILABLE: EVENT_UNAVAILABLE,
   EVENT_NONE: EVENT_NONE,
   EVENT_SET: EVENT_SET,
   weatherPayload: weatherPayload,
-  eventPayload: eventPayload
+  eventPayload: eventPayload,
+  calendarNames: calendarNames
 };

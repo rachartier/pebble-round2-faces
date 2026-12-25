@@ -52,7 +52,9 @@ test('the event in progress wins over the next one and an all-day one', () => {
     EVENT_TITLE: 'Atelier',
     EVENT_START: at('2026-12-24T12:00:00+01:00'),
     EVENT_END: at('2026-12-24T18:00:00+01:00'),
-    EVENT_ALL_DAY: 0
+    EVENT_ALL_DAY: 0,
+    NEXT_TITLE: 'Dentiste',
+    NEXT_START: at('2026-12-24T14:00:00+01:00')
   });
 });
 
@@ -90,7 +92,6 @@ test('only the events of the work calendar are marked as work', () => {
   const areWork = (workCalendar) => slotsOf(readings.eventPayload(
     [from('Calendar'), from('Samsung Calendar'), from('')], now, workCalendar)).map((s) => s.isWork);
   assert.deepStrictEqual(areWork('Calendar'), [true, false, false]);
-  assert.deepStrictEqual(areWork(' calendar '), [true, false, false]);
   assert.deepStrictEqual(areWork(''), [false, false, false]);
 });
 
@@ -98,6 +99,19 @@ test('of two events at the same time, only the one written is marked as shown', 
   const work = event('Point', '2026-12-24T14:00:00+01:00', '2026-12-24T15:00:00+01:00', { calendar: 'Calendar' });
   assert.deepStrictEqual(slotsOf(eventPayload([work, dentist], now)),
     [slot(work, { isWork: true, isShown: true }), slot(dentist)]);
+});
+
+test('what comes next starts after now and is not the event written', () => {
+  const next = (...instances) => eventPayload(instances, now).NEXT_TITLE;
+  const later = event('Train', '2026-12-24T16:00:00+01:00', '2026-12-24T17:00:00+01:00');
+  assert.strictEqual(next(dentist, later), 'Train');
+  assert.strictEqual(next(inProgress, inProgress, dentist), 'Dentiste');
+  assert.strictEqual(next(christmasEve, dentist, tomorrow), undefined);
+});
+
+test('each calendar is named once', () => {
+  const from = (calendar) => event('Point', '2026-12-24T14:00:00+01:00', '2026-12-24T15:00:00+01:00', { calendar });
+  assert.deepStrictEqual(readings.calendarNames(['Pro', 'Perso', '', 'Pro'].map(from)), ['Pro', 'Perso']);
 });
 
 test('without one in progress, the next event wins over an all-day one', () => {

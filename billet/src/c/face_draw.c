@@ -36,13 +36,13 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
                                 state->bottom_covered ? SEPARATOR_Y_WHEN_COVERED : SEPARATOR_Y,
                                 SEPARATOR_LENGTH, 2), 0, GCornerNone);
 
-  if (state->day_ring) {
+  if (state->show_agenda) {
     day_ring_draw(ctx, state, now);
   }
   if (!state->bottom_covered) {
     graphics_context_set_text_color(ctx, GColorBlack);
     parts_draw_event(ctx, &state->event, now, 170);
-    parts_draw_status(ctx, state, 206);
+    parts_draw_status(ctx, state, now, 206);
   }
-  gauge_draw(ctx, state->battery_percent, state->day_ring, GColorBlack, GColorWhite);
+  gauge_draw(ctx, state->battery_percent, state->show_agenda, GColorBlack, GColorWhite);
 }
