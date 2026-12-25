@@ -27,7 +27,15 @@ void parts_format_clock(char *buffer, size_t size, time_t time);
 void parts_draw_centered(GContext *ctx, const char *text, GFont font, int top, int height,
                          int width);
 
+// Draws the weather icon and the temperature side by side, centred as a pair.
+void parts_draw_weather(GContext *ctx, const Weather *weather, time_t now, int center_y);
+
+// Draws the date, such as "JEU 24 DÉC".
+void parts_draw_date(GContext *ctx, time_t now, int top);
+
 // Draws the event, or why there is none, in the largest font that fits.
 void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top);
+
+void parts_format_steps(char *buffer, size_t size, int steps);
 
 void parts_draw_steps(GContext *ctx, int steps, int top);

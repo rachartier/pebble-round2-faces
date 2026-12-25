@@ -1,9 +1,15 @@
 #include "face_parts.h"
 
+#include "icons.h"
+
 #define WEATHER_MAX_AGE (3 * 60 * 60)
 #define TEXT_MAX_WIDTH 190
+#define WEATHER_TEXT_GAP 5
 
 const char *const PARTS_WEEKDAYS[7] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
+
+static const char *const MONTHS[] = {"JAN",  "FÉV",  "MARS", "AVR", "MAI", "JUIN",
+                                     "JUIL", "AOÛT", "SEPT", "OCT", "NOV", "DÉC"};
 
 bool parts_weather_is_fresh(const Weather *weather, time_t now) {
   return weather->received_at != 0 && now - weather->received_at < WEATHER_MAX_AGE;
@@ -38,6 +44,32 @@ void parts_format_clock(char *buffer, size_t size, time_t time) {
   strftime(buffer, size, clock_is_24h_style() ? "%H:%M" : "%I:%M", localtime(&time));
 }
 
+void parts_draw_weather(GContext *ctx, const Weather *weather, time_t now, int center_y) {
+  const SunPosition sun = parts_sun_position(weather, now);
+  const bool night = sun.known && sun.night;
+  const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+  char text[8];
+  snprintf(text, sizeof(text), "%d°", weather->temperature);
+  const GSize text_size = graphics_text_layout_get_content_size(
+    text, font, GRect(0, 0, 100, 32), GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
+
+  // The clearance is half the width of the icon, so the pair stays centred whatever the weather.
+  const int half_icon = icons_weather_clearance(weather->code, night);
+  const int left = FACE_CENTER_X - (2 * half_icon + WEATHER_TEXT_GAP + text_size.w) / 2;
+  icons_draw_weather(ctx, GPoint(left + half_icon, center_y), weather->code, night, GColorBlack);
+  graphics_draw_text(ctx, text, font,
+                     GRect(left + 2 * half_icon + WEATHER_TEXT_GAP, center_y - 17, text_size.w, 32),
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+}
+
+void parts_draw_date(GContext *ctx, time_t now, int top) {
+  char text[24];
+  const struct tm *today = localtime(&now);
+  snprintf(text, sizeof(text), "%s %d %s", PARTS_WEEKDAYS[today->tm_wday], today->tm_mday,
+           MONTHS[today->tm_mon]);
+  parts_draw_centered(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), top, 32, 200);
+}
+
 void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top) {
   char text[sizeof(event->title) + 16];
   if (event->state == EVENT_UNAVAILABLE) {
@@ -63,14 +95,18 @@ void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int
   }
 }
 
+void parts_format_steps(char *buffer, size_t size, int steps) {
+  if (steps < 0) {
+    snprintf(buffer, size, "-- pas");
+  } else if (steps >= 1000) {
+    snprintf(buffer, size, "%d %03d pas", steps / 1000, steps % 1000);
+  } else {
+    snprintf(buffer, size, "%d pas", steps);
+  }
+}
+
 void parts_draw_steps(GContext *ctx, int steps, int top) {
   char text[24];
-  if (steps < 0) {
-    snprintf(text, sizeof(text), "-- pas");
-  } else if (steps >= 1000) {
-    snprintf(text, sizeof(text), "%d %03d pas", steps / 1000, steps % 1000);
-  } else {
-    snprintf(text, sizeof(text), "%d pas", steps);
-  }
+  parts_format_steps(text, sizeof(text), steps);
   parts_draw_centered(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_18), top, 24, 150);
 }
