@@ -7,6 +7,20 @@ typedef struct {
 } Sprite;
 
 static const char *const SUN_ROWS[] = {
+  "   ooo   ",
+  " ooooooo ",
+  " ooooooo ",
+  "ooooooooo",
+  "ooooooooo",
+  "ooooooooo",
+  " ooooooo ",
+  " ooooooo ",
+  "   ooo   ",
+};
+static const Sprite SUN = {9, 9, SUN_ROWS};
+
+// The sun that shows behind the cloud.
+static const char *const SMALL_SUN_ROWS[] = {
   "  ooo  ",
   " ooooo ",
   "ooooooo",
@@ -15,7 +29,7 @@ static const char *const SUN_ROWS[] = {
   " ooooo ",
   "  ooo  ",
 };
-static const Sprite SUN = {7, 7, SUN_ROWS};
+static const Sprite SMALL_SUN = {7, 7, SMALL_SUN_ROWS};
 
 static const char *const MOON_ROWS[] = {
   "   ooo   ",
@@ -43,7 +57,11 @@ static const char *const CLOUD_ROWS[] = {
 static const Sprite CLOUD = {16, 8, CLOUD_ROWS};
 
 // Cells of the 8 sun rays, relative to the centre cell.
-static const GPoint RAYS[] = {
+static const GPoint SUN_RAYS[] = {
+  {7, 0}, {8, 0}, {-7, 0}, {-8, 0}, {0, 7}, {0, 8}, {0, -7}, {0, -8},
+  {5, 5}, {6, 6}, {-5, 5}, {-6, 6}, {5, -5}, {6, -6}, {-5, -5}, {-6, -6},
+};
+static const GPoint SMALL_SUN_RAYS[] = {
   {6, 0}, {7, 0}, {-6, 0}, {-7, 0}, {0, 6}, {0, 7}, {0, -6}, {0, -7},
   {4, 4}, {5, 5}, {-4, 4}, {-5, 5}, {4, -4}, {5, -5}, {-4, -4}, {-5, -5},
 };
@@ -84,23 +102,16 @@ static void prv_draw_sprite(GContext *ctx, const Sprite *sprite, GPoint center, 
   }
 }
 
-static void prv_draw_sun(GContext *ctx, GPoint center, int cell) {
-  const GPoint origin = prv_origin(&SUN, center, cell);
+static void prv_draw_sun(GContext *ctx, const Sprite *disc, const GPoint *rays, size_t ray_count,
+                         GPoint center) {
+  const GPoint origin = prv_origin(disc, center, 2);
   graphics_context_set_fill_color(ctx, GColorBlack);
-  for (size_t i = 0; i < ARRAY_LENGTH(RAYS); i++) {
-    graphics_fill_rect(ctx, GRect(origin.x + (RAYS[i].x + SUN.width / 2) * cell,
-                                  origin.y + (RAYS[i].y + SUN.height / 2) * cell, cell, cell),
+  for (size_t i = 0; i < ray_count; i++) {
+    graphics_fill_rect(ctx, GRect(origin.x + (rays[i].x + disc->width / 2) * 2,
+                                  origin.y + (rays[i].y + disc->height / 2) * 2, 2, 2),
                        0, GCornerNone);
   }
-  prv_draw_sprite(ctx, &SUN, center, cell);
-}
-
-static void prv_draw_sun_or_moon(GContext *ctx, GPoint center, int cell, bool night) {
-  if (night) {
-    prv_draw_sprite(ctx, &MOON, center, cell);
-  } else {
-    prv_draw_sun(ctx, center, cell);
-  }
+  prv_draw_sprite(ctx, disc, center, 2);
 }
 
 static void prv_draw_falling(GContext *ctx, GPoint center, const GPoint *cells, size_t count,
@@ -117,7 +128,7 @@ static void prv_draw_falling(GContext *ctx, GPoint center, const GPoint *cells, 
 int icons_weather_clearance(WeatherCode code, bool night) {
   switch (code) {
     case WEATHER_SUN:
-      return night ? 18 : 25;
+      return night ? 18 : 20;
     case WEATHER_PARTLY_CLOUDY:
       return night ? 22 : 24;
     case WEATHER_CLOUDY:
@@ -133,10 +144,19 @@ int icons_weather_clearance(WeatherCode code, bool night) {
 void icons_draw_weather(GContext *ctx, GPoint center, WeatherCode code, bool night, GColor mark) {
   switch (code) {
     case WEATHER_SUN:
-      prv_draw_sun_or_moon(ctx, center, 3, night);
+      if (night) {
+        prv_draw_sprite(ctx, &MOON, center, 3);
+      } else {
+        prv_draw_sun(ctx, &SUN, SUN_RAYS, ARRAY_LENGTH(SUN_RAYS), center);
+      }
       break;
     case WEATHER_PARTLY_CLOUDY:
-      prv_draw_sun_or_moon(ctx, GPoint(center.x + 8, center.y - 6), 2, night);
+      if (night) {
+        prv_draw_sprite(ctx, &MOON, GPoint(center.x + 8, center.y - 6), 2);
+      } else {
+        prv_draw_sun(ctx, &SMALL_SUN, SMALL_SUN_RAYS, ARRAY_LENGTH(SMALL_SUN_RAYS),
+                     GPoint(center.x + 8, center.y - 6));
+      }
       prv_draw_sprite(ctx, &CLOUD, GPoint(center.x - 2, center.y + 4), 2);
       break;
     case WEATHER_CLOUDY:
