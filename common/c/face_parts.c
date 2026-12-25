@@ -44,7 +44,8 @@ void parts_format_clock(char *buffer, size_t size, time_t time) {
   strftime(buffer, size, clock_is_24h_style() ? "%H:%M" : "%I:%M", localtime(&time));
 }
 
-void parts_draw_weather(GContext *ctx, const Weather *weather, time_t now, int center_y) {
+void parts_draw_weather(GContext *ctx, const Weather *weather, time_t now,
+                        GTextAlignment alignment, int x, int center_y) {
   const SunPosition sun = parts_sun_position(weather, now);
   const bool night = sun.known && sun.night;
   const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
@@ -54,11 +55,14 @@ void parts_draw_weather(GContext *ctx, const Weather *weather, time_t now, int c
     text, font, GRect(0, 0, 100, 32), GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
 
   // The clearance is half the width of the icon, so the pair stays centred whatever the weather.
+  const bool has_icon = weather->code != WEATHER_UNKNOWN;
   const int half_icon = icons_weather_clearance(weather->code, night);
-  const int left = FACE_CENTER_X - (2 * half_icon + WEATHER_TEXT_GAP + text_size.w) / 2;
-  icons_draw_weather(ctx, GPoint(left + half_icon, center_y), weather->code, night, GColorBlack);
-  graphics_draw_text(ctx, text, font,
-                     GRect(left + 2 * half_icon + WEATHER_TEXT_GAP, center_y - 17, text_size.w, 32),
+  const int icon_width = has_icon ? 2 * half_icon + WEATHER_TEXT_GAP : 0;
+  const int left = alignment == GTextAlignmentLeft ? x : x - (icon_width + text_size.w) / 2;
+  if (has_icon) {
+    icons_draw_weather(ctx, GPoint(left + half_icon, center_y), weather->code, night, GColorBlack);
+  }
+  graphics_draw_text(ctx, text, font, GRect(left + icon_width, center_y - 17, text_size.w, 32),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
 

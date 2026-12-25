@@ -2,7 +2,6 @@
 
 #include "common/clock.h"
 #include "common/face_parts.h"
-#include "common/icons.h"
 
 #define CLOCK_CENTER_X 76
 
@@ -29,19 +28,6 @@ static void prv_draw_gauge(GContext *ctx, int battery_percent) {
   for (int y = charge_height + 4; y <= GAUGE_HEIGHT; y += 4) {
     graphics_fill_rect(ctx, GRect(GAUGE_X + 1, bottom - y, 1, 2), 0, GCornerNone);
   }
-}
-
-static void prv_draw_weather(GContext *ctx, const Weather *weather, time_t now) {
-  const SunPosition sun = parts_sun_position(weather, now);
-  const bool night = sun.known && sun.night;
-  const int half_icon = icons_weather_clearance(weather->code, night);
-  icons_draw_weather(ctx, GPoint(DAY_X + half_icon - 4, 93), weather->code, night, GColorBlack);
-
-  char text[8];
-  snprintf(text, sizeof(text), "%d°", weather->temperature);
-  graphics_draw_text(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
-                     GRect(DAY_X + 2 * half_icon, 76, 46, 32), GTextOverflowModeTrailingEllipsis,
-                     GTextAlignmentLeft, NULL);
 }
 
 static void prv_draw_event(GContext *ctx, const CalendarEvent *event, time_t now) {
@@ -75,7 +61,8 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   snprintf(text, sizeof(text), "%s %d", PARTS_WEEKDAYS[today->tm_wday], today->tm_mday);
   prv_draw_day_text(ctx, text, FONT_KEY_GOTHIC_24_BOLD, 42, 32);
   if (parts_weather_is_fresh(&state->weather, now)) {
-    prv_draw_weather(ctx, &state->weather, now);
+    parts_draw_weather(ctx, &state->weather, now, GTextAlignmentLeft,
+                       state->weather.code == WEATHER_UNKNOWN ? DAY_X : DAY_X - 4, 93);
   }
   prv_draw_event(ctx, &state->event, now);
   parts_format_steps(text, sizeof(text), state->steps);

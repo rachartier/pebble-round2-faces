@@ -3,7 +3,7 @@
 #include "common/clock.h"
 #include "common/face_parts.h"
 
-#define WEATHER_CENTER_Y 43
+#define WEATHER_CENTER_Y 40
 
 #define GAUGE_TOP 164
 #define GAUGE_WIDTH 204
@@ -47,7 +47,8 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
 
   graphics_context_set_text_color(ctx, GColorBlack);
   if (parts_weather_is_fresh(&state->weather, now)) {
-    parts_draw_weather(ctx, &state->weather, now, WEATHER_CENTER_Y);
+    parts_draw_weather(ctx, &state->weather, now, GTextAlignmentCenter, FACE_CENTER_X,
+                       WEATHER_CENTER_Y);
   }
 
   parts_draw_date(ctx, now, 60);
