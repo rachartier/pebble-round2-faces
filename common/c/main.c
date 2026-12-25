@@ -51,6 +51,13 @@ static void prv_handle_connection(bool connected) {
   layer_mark_dirty(s_canvas);
 }
 
+static void prv_handle_covered_area(void *context) {
+  Layer *root = window_get_root_layer(s_window);
+  s_state.bottom_covered =
+    layer_get_unobstructed_bounds(root).size.h < layer_get_bounds(root).size.h;
+  layer_mark_dirty(s_canvas);
+}
+
 static void prv_handle_battery(BatteryChargeState charge) {
   s_state.battery_percent = charge.charge_percent;
   layer_mark_dirty(s_canvas);
@@ -165,6 +172,10 @@ static void prv_init(void) {
   connection_service_subscribe((ConnectionHandlers){
     .pebble_app_connection_handler = prv_handle_connection,
   });
+  prv_handle_covered_area(NULL);
+  unobstructed_area_service_subscribe((UnobstructedAreaHandlers){
+    .did_change = prv_handle_covered_area,
+  }, NULL);
   tick_timer_service_subscribe(MINUTE_UNIT, prv_handle_tick);
 
   app_message_register_inbox_received(prv_handle_message);
@@ -175,6 +186,7 @@ static void prv_deinit(void) {
   tick_timer_service_unsubscribe();
   battery_state_service_unsubscribe();
   connection_service_unsubscribe();
+  unobstructed_area_service_unsubscribe();
   window_destroy(s_window);
 }
 

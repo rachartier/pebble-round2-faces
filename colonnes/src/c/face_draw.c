@@ -6,8 +6,6 @@
 #define CLOCK_CENTER_X 76
 
 #define GAUGE_X 136
-#define GAUGE_TOP 45
-#define GAUGE_HEIGHT 170
 
 #define DAY_X 147
 #define DAY_WIDTH 92
@@ -19,14 +17,14 @@ static void prv_draw_day_text(GContext *ctx, const char *text, const char *font_
                      GTextAlignmentLeft, NULL);
 }
 
-// Separates the two columns: a solid line for the charge, from the bottom, then dots.
-static void prv_draw_gauge(GContext *ctx, int battery_percent) {
-  const int bottom = GAUGE_TOP + GAUGE_HEIGHT;
-  const int charge_height = GAUGE_HEIGHT * battery_percent / 100;
+// Separates two columns: a solid line for the charge, from the bottom, then dots.
+static void prv_draw_gauge(GContext *ctx, int battery_percent, int x, int top, int height) {
+  const int bottom = top + height;
+  const int charge_height = height * battery_percent / 100;
   graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, GRect(GAUGE_X, bottom - charge_height, 3, charge_height), 0, GCornerNone);
-  for (int y = charge_height + 4; y <= GAUGE_HEIGHT; y += 4) {
-    graphics_fill_rect(ctx, GRect(GAUGE_X + 1, bottom - y, 1, 2), 0, GCornerNone);
+  graphics_fill_rect(ctx, GRect(x, bottom - charge_height, 3, charge_height), 0, GCornerNone);
+  for (int y = charge_height + 4; y <= height; y += 4) {
+    graphics_fill_rect(ctx, GRect(x + 1, bottom - y, 1, 2), 0, GCornerNone);
   }
 }
 
@@ -48,17 +46,14 @@ static void prv_draw_event(GContext *ctx, const CalendarEvent *event, time_t now
   }
 }
 
-void face_draw(GContext *ctx, const FaceState *state, time_t now) {
-  graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_fill_rect(ctx, GRect(0, 0, 260, 260), 0, GCornerNone);
-  prv_draw_gauge(ctx, state->battery_percent);
+// The hours above the minutes, and the day beside them.
+static void prv_draw_columns(GContext *ctx, const FaceState *state, time_t now, const char *hours,
+                             const char *minutes) {
+  prv_draw_gauge(ctx, state->battery_percent, GAUGE_X, 45, 170);
+  clock_draw(ctx, hours, state->theme_color, CLOCK_CENTER_X, 59);
+  clock_draw(ctx, minutes, state->theme_color, CLOCK_CENTER_X, 136);
 
   char text[24];
-  parts_format_clock(text, sizeof(text), now);
-  text[2] = '\0';  // splits "13:17" into the hours and the minutes
-  clock_draw(ctx, text, state->theme_color, CLOCK_CENTER_X, 59);
-  clock_draw(ctx, text + 3, state->theme_color, CLOCK_CENTER_X, 136);
-
   graphics_context_set_text_color(ctx, GColorBlack);
   const struct tm *today = localtime(&now);
   snprintf(text, sizeof(text), "%s %d", PARTS_WEEKDAYS[today->tm_wday], today->tm_mday);
@@ -71,4 +66,31 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   parts_format_status(text, sizeof(text), state);
   prv_draw_day_text(ctx, text,
                     state->phone_connected ? FONT_KEY_GOTHIC_18 : FONT_KEY_GOTHIC_18_BOLD, 188, 24);
+}
+
+// Everything above the preview of the next event, which would hide the minutes otherwise.
+static void prv_draw_compact(GContext *ctx, const FaceState *state, time_t now, const char *hours,
+                             const char *minutes) {
+  if (parts_weather_is_fresh(&state->weather, now)) {
+    parts_draw_weather(ctx, &state->weather, now, GTextAlignmentCenter, FACE_CENTER_X, 34);
+  }
+  parts_draw_date(ctx, now, 51);
+  prv_draw_gauge(ctx, state->battery_percent, FACE_CENTER_X - 1, 87, 65);
+  clock_draw(ctx, hours, state->theme_color, 71, 87);
+  clock_draw(ctx, minutes, state->theme_color, 190, 87);
+}
+
+void face_draw(GContext *ctx, const FaceState *state, time_t now) {
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_fill_rect(ctx, GRect(0, 0, 260, 260), 0, GCornerNone);
+  graphics_context_set_text_color(ctx, GColorBlack);
+
+  char clock[8];
+  parts_format_clock(clock, sizeof(clock), now);
+  clock[2] = '\0';  // splits "13:17" into the hours and the minutes
+  if (state->bottom_covered) {
+    prv_draw_compact(ctx, state, now, clock, clock + 3);
+  } else {
+    prv_draw_columns(ctx, state, now, clock, clock + 3);
+  }
 }

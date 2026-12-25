@@ -84,6 +84,8 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   parts_draw_centered(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), 55, 24, 150);
 
   graphics_context_set_text_color(ctx, GColorBlack);
-  parts_draw_event(ctx, &state->event, now, 177);
-  parts_draw_status(ctx, state, 208);
+  if (!state->bottom_covered) {
+    parts_draw_event(ctx, &state->event, now, 177);
+    parts_draw_status(ctx, state, 208);
+  }
 }
