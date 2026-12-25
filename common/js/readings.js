@@ -18,7 +18,7 @@ var EVENT_UNAVAILABLE = 0;
 var EVENT_NONE = 1;
 var EVENT_SET = 2;
 
-var MAX_TITLE_LENGTH = 40;
+var MAX_TITLE_LENGTH = 60;
 
 // Mirrors SCHEDULE_MAX_SLOTS in face_state.h.
 var MAX_SLOTS = 10;
@@ -99,9 +99,9 @@ function packSlots(events) {
 }
 
 /**
- * Payload for the event worth showing today: the next one to start, else the one in progress,
- * else an all-day one. SCHEDULE has the times of the events of the next hours,
- * past midnight too, except all-day ones.
+ * Payload for the event worth showing today: the one in progress, else the next one to start,
+ * else an all-day one. Among several in progress, the last to start.
+ * SCHEDULE has the times of the events of the next hours, past midnight too, except all-day ones.
  * Expects instances soonest first, as the calendar plugin serves them.
  */
 function eventPayload(instances, now) {
@@ -112,12 +112,9 @@ function eventPayload(instances, now) {
   });
   var today = upcoming.filter(function(event) { return event.start < tomorrow; });
 
-  function first(matches) {
-    return today.filter(matches)[0];
-  }
-  var event = first(function(e) { return !e.allDay && e.start > nowSeconds; }) ||
-    first(function(e) { return !e.allDay; }) ||
-    today[0];
+  var todayTimed = today.filter(function(e) { return !e.allDay; });
+  var running = todayTimed.filter(function(e) { return e.start <= nowSeconds; });
+  var event = running[running.length - 1] || todayTimed[0] || today[0];
 
   var payload = event ? {
     EVENT_STATE: EVENT_SET,

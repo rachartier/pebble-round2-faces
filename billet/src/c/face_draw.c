@@ -42,7 +42,7 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
   if (!state->bottom_covered) {
     graphics_context_set_text_color(ctx, GColorBlack);
     parts_draw_event(ctx, &state->event, now, 170);
-    parts_draw_status(ctx, state, state->day_ring ? 200 : 206);
+    parts_draw_status(ctx, state, 206);
   }
   gauge_draw(ctx, state->battery_percent, state->day_ring, GColorBlack, GColorWhite);
 }

@@ -4,6 +4,8 @@
 
 #define WEATHER_MAX_AGE (3 * 60 * 60)
 #define TEXT_MAX_WIDTH 190
+// Keeps the second line, lower in the circle, clear of the day ring.
+#define TWO_LINES_WIDTH 176
 #define WEATHER_TEXT_GAP 5
 
 const char *const PARTS_WEEKDAYS[7] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
@@ -83,29 +85,36 @@ bool parts_slot_is_event(const TimeSlot *slot, const CalendarEvent *event) {
          slot->end == event->end;
 }
 
+static int prv_text_width(const char *text, GFont font) {
+  return graphics_text_layout_get_content_size(text, font, GRect(0, 0, 2000, 32),
+                                               GTextOverflowModeTrailingEllipsis,
+                                               GTextAlignmentLeft).w;
+}
+
 void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top) {
   char text[sizeof(event->title) + 16];
   if (event->state == EVENT_UNAVAILABLE) {
     snprintf(text, sizeof(text), "Agenda indisponible");
   } else if (event->state == EVENT_NONE || now >= event->end) {
     snprintf(text, sizeof(text), "Rien de prévu");
-  } else if (event->all_day) {
+  } else if (event->all_day || parts_event_is_running(event, now)) {
     snprintf(text, sizeof(text), "%s", event->title);
   } else {
-    const bool running = parts_event_is_running(event, now);
     char clock[8];
-    parts_format_clock(clock, sizeof(clock), running ? event->end : event->start);
-    snprintf(text, sizeof(text), "%s%s · %s", running ? "fin " : "", clock, event->title);
+    parts_format_clock(clock, sizeof(clock), event->start);
+    snprintf(text, sizeof(text), "%s · %s", clock, event->title);
   }
 
   const GFont large = fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD);
-  const GSize size = graphics_text_layout_get_content_size(
-    text, large, GRect(0, 0, 2000, 32), GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
-  if (size.w <= TEXT_MAX_WIDTH) {
+  const GFont medium = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+  if (prv_text_width(text, large) <= TEXT_MAX_WIDTH) {
     parts_draw_centered(ctx, text, large, top, 32, TEXT_MAX_WIDTH);
+  } else if (prv_text_width(text, medium) <= TEXT_MAX_WIDTH) {
+    parts_draw_centered(ctx, text, medium, top + 2, 28, TEXT_MAX_WIDTH);
   } else {
-    parts_draw_centered(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), top + 2, 28,
-                      TEXT_MAX_WIDTH);
+    // On two lines.
+    parts_draw_centered(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), top - 1, 40,
+                        TWO_LINES_WIDTH);
   }
 }
 

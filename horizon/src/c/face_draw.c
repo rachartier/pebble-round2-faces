@@ -128,8 +128,8 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
 
   graphics_context_set_text_color(ctx, GColorBlack);
   if (!state->bottom_covered) {
-    parts_draw_event(ctx, &state->event, now, 177);
-    parts_draw_status(ctx, state, 208);
+    parts_draw_event(ctx, &state->event, now, 174);
+    parts_draw_status(ctx, state, 212);
   }
   gauge_draw(ctx, state->battery_percent, false, GColorBlack, GColorWhite);
 }

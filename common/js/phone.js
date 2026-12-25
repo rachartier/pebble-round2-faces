@@ -40,6 +40,12 @@ function refreshEvent() {
   }
 }
 
+// On the minute, when events start and end, so that the watch does not show one that is over.
+function refreshEventEveryMinute() {
+  refreshEvent();
+  setTimeout(refreshEventEveryMinute, EVENT_REFRESH_MS - Date.now() % EVENT_REFRESH_MS);
+}
+
 function subscribeToWeather() {
   Pebble.subscribeToSource({
     category: 'weather',
@@ -89,7 +95,7 @@ function start() {
     }
     subscribeToWeather();
     subscribeToCalendar();
-    setInterval(refreshEvent, EVENT_REFRESH_MS);
+    refreshEventEveryMinute();
   });
 
   Pebble.addEventListener('appmessage', function(e) {

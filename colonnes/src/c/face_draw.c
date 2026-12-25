@@ -12,7 +12,7 @@
 #define SEPARATOR_LENGTH 170
 
 #define DAY_X 153
-#define DAY_WIDTH 86
+#define DAY_WIDTH 84
 
 static void prv_draw_day_text(GContext *ctx, const char *text, const char *font_key, int top,
                               int height) {
@@ -28,14 +28,13 @@ static void prv_draw_event(GContext *ctx, const CalendarEvent *event, time_t now
     prv_draw_day_text(ctx, "Rien de prévu", FONT_KEY_GOTHIC_24_BOLD, 118, 56);
   } else if (event->all_day) {
     prv_draw_day_text(ctx, event->title, FONT_KEY_GOTHIC_24_BOLD, 118, 56);
+  } else if (parts_event_is_running(event, now)) {
+    prv_draw_day_text(ctx, event->title, FONT_KEY_GOTHIC_18_BOLD, 108, 76);
   } else {
-    const bool running = parts_event_is_running(event, now);
     char clock[8];
-    char text[12];
-    parts_format_clock(clock, sizeof(clock), running ? event->end : event->start);
-    snprintf(text, sizeof(text), "%s%s", running ? "fin " : "", clock);
-    prv_draw_day_text(ctx, text, FONT_KEY_GOTHIC_28_BOLD, 112, 32);
-    prv_draw_day_text(ctx, event->title, FONT_KEY_GOTHIC_18_BOLD, 141, 40);
+    parts_format_clock(clock, sizeof(clock), event->start);
+    prv_draw_day_text(ctx, clock, FONT_KEY_GOTHIC_28_BOLD, 104, 32);
+    prv_draw_day_text(ctx, event->title, FONT_KEY_GOTHIC_18_BOLD, 131, 58);
   }
 }
 
@@ -62,7 +61,7 @@ static void prv_draw_columns(GContext *ctx, const FaceState *state, time_t now) 
   prv_draw_event(ctx, &state->event, now);
   parts_format_status(text, sizeof(text), state);
   prv_draw_day_text(ctx, text,
-                    state->phone_connected ? FONT_KEY_GOTHIC_18 : FONT_KEY_GOTHIC_18_BOLD, 188, 24);
+                    state->phone_connected ? FONT_KEY_GOTHIC_18 : FONT_KEY_GOTHIC_18_BOLD, 194, 24);
 }
 
 // Everything above the preview of the next event, which would hide the minutes otherwise.

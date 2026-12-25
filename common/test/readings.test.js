@@ -32,13 +32,13 @@ const inProgress = event('Atelier', '2026-12-24T12:00:00+01:00', '2026-12-24T18:
 const dentist = event('Dentiste', '2026-12-24T14:00:00+01:00', '2026-12-24T15:00:00+01:00');
 const tomorrow = event('Repas', '2026-12-25T12:00:00+01:00', '2026-12-25T15:00:00+01:00');
 
-test('the next event to start wins over one in progress and an all-day one', () => {
+test('the event in progress wins over the next one and an all-day one', () => {
   const payload = readings.eventPayload([christmasEve, inProgress, dentist], now);
   assert.deepStrictEqual(payload, {
     EVENT_STATE: readings.EVENT_SET,
-    EVENT_TITLE: 'Dentiste',
-    EVENT_START: at('2026-12-24T14:00:00+01:00'),
-    EVENT_END: at('2026-12-24T15:00:00+01:00'),
+    EVENT_TITLE: 'Atelier',
+    EVENT_START: at('2026-12-24T12:00:00+01:00'),
+    EVENT_END: at('2026-12-24T18:00:00+01:00'),
     EVENT_ALL_DAY: 0,
     SCHEDULE: packed(inProgress, dentist)
   });
@@ -74,6 +74,18 @@ test('the schedule stops at the ten slots of the watch', () => {
   assert.deepStrictEqual(payload.SCHEDULE, packed(...Array(10).fill(dentist)));
 });
 
+test('without one in progress, the next event wins over an all-day one', () => {
+  assert.strictEqual(readings.eventPayload([christmasEve, dentist], now).EVENT_TITLE, 'Dentiste');
+});
+
+test('the last event to start wins among those in progress', () => {
+  const titleAt = (time) =>
+    readings.eventPayload([inProgress, dentist], new Date(`2026-12-24T${time}:00+01:00`)).EVENT_TITLE;
+  assert.strictEqual(titleAt('13:59'), 'Atelier');
+  assert.strictEqual(titleAt('14:00'), 'Dentiste');
+  assert.strictEqual(titleAt('15:00'), 'Atelier');
+});
+
 test('an event in progress wins over an all-day one', () => {
   assert.strictEqual(readings.eventPayload([christmasEve, inProgress], now).EVENT_TITLE, 'Atelier');
 });
@@ -102,8 +114,8 @@ test('events without times are skipped and untitled ones get a name', () => {
 });
 
 test('a long title is cut without leaving half an emoji', () => {
-  const long = event('x'.repeat(39) + '🎄 fête', '2026-12-24T16:00:00+01:00', '2026-12-24T17:00:00+01:00');
-  assert.strictEqual(readings.eventPayload([long], now).EVENT_TITLE, 'x'.repeat(39));
+  const long = event('x'.repeat(59) + '🎄 fête', '2026-12-24T16:00:00+01:00', '2026-12-24T17:00:00+01:00');
+  assert.strictEqual(readings.eventPayload([long], now).EVENT_TITLE, 'x'.repeat(59));
 });
 
 function place(temperature, properties = {}) {

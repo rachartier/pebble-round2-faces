@@ -29,7 +29,7 @@ typedef struct {
 
 typedef struct {
   EventState state;
-  char title[128];
+  char title[192];
   time_t start;
   time_t end;
   bool all_day;
