@@ -1,7 +1,9 @@
 #include <pebble.h>
+#include <string.h>
 
 #include "clock.h"
 #include "face_draw.h"
+#include "face_parts.h"
 #include "face_state.h"
 
 #define PERSIST_KEY_THEME_COLOR 1
@@ -13,12 +15,26 @@
 #define PERSIST_KEY_BOTTOM_LINE 7
 #define PERSIST_KEY_NEXT_EVENT 8
 
+// Re-check with the phone before weather hits WEATHER_MAX_AGE (3 h).
+#define WEATHER_REFRESH_AGE (2 * 60 * 60)
+
 static Window *s_window;
 static Layer *s_canvas;
 static FaceState s_state;
 
+static bool prv_steps_visible(time_t now) {
+  if (!s_state.phone_connected || s_state.bottom_covered) {
+    return false;
+  }
+  return s_state.bottom_line == BOTTOM_LINE_STEPS ||
+         (s_state.bottom_line == BOTTOM_LINE_NEXT_EVENT && s_state.next_event.start <= now);
+}
+
 static void prv_update_steps(void) {
   const time_t now = time(NULL);
+  if (!prv_steps_visible(now)) {
+    return;
+  }
   const HealthServiceAccessibilityMask access =
     health_service_metric_accessible(HealthMetricStepCount, time_start_of_today(), now);
   s_state.steps = access & HealthServiceAccessibilityMaskAvailable
@@ -39,17 +55,23 @@ static void prv_request_update(void) {
 
 static void prv_handle_tick(struct tm *tick_time, TimeUnits units_changed) {
   prv_update_steps();
-  // The phone pushes changes by itself: this only confirms that the weather is still current.
-  if (units_changed & HOUR_UNIT) {
+  // The phone pushes changes by itself: only ask when weather has been quiet for too long.
+  if ((units_changed & HOUR_UNIT) && s_state.phone_connected &&
+      (s_state.weather.received_at == 0 ||
+       time(NULL) - s_state.weather.received_at >= WEATHER_REFRESH_AGE)) {
     prv_request_update();
   }
   layer_mark_dirty(s_canvas);
 }
 
 static void prv_handle_connection(bool connected) {
+  if (connected == s_state.phone_connected) {
+    return;
+  }
   s_state.phone_connected = connected;
   if (connected) {
     // What the phone sent while it was out of reach is lost.
+    prv_update_steps();
     prv_request_update();
   }
   layer_mark_dirty(s_canvas);
@@ -57,102 +79,150 @@ static void prv_handle_connection(bool connected) {
 
 static void prv_handle_covered_area(void *context) {
   Layer *root = window_get_root_layer(s_window);
-  s_state.bottom_covered =
-    layer_get_unobstructed_bounds(root).size.h < layer_get_bounds(root).size.h;
+  const bool covered = layer_get_unobstructed_bounds(root).size.h < layer_get_bounds(root).size.h;
+  if (context != NULL && covered == s_state.bottom_covered) {
+    return;
+  }
+  s_state.bottom_covered = covered;
+  if (!covered) {
+    prv_update_steps();
+  }
   layer_mark_dirty(s_canvas);
 }
 
 static void prv_handle_battery(BatteryChargeState charge) {
+  if (charge.charge_percent == s_state.battery_percent) {
+    return;
+  }
   s_state.battery_percent = charge.charge_percent;
   layer_mark_dirty(s_canvas);
 }
 
-static void prv_read_weather(DictionaryIterator *message) {
+static bool prv_update_data(uint32_t key, void *target, const void *next, size_t size) {
+  if (memcmp(target, next, size) == 0) {
+    return false;
+  }
+  memcpy(target, next, size);
+  persist_write_data(key, target, size);
+  return true;
+}
+
+static bool prv_read_weather(DictionaryIterator *message) {
   const Tuple *temperature = dict_find(message, MESSAGE_KEY_TEMPERATURE);
   const Tuple *code = dict_find(message, MESSAGE_KEY_WEATHER_CODE);
   const Tuple *sunrise = dict_find(message, MESSAGE_KEY_SUNRISE);
   const Tuple *sunset = dict_find(message, MESSAGE_KEY_SUNSET);
   if (!temperature || !code || !sunrise || !sunset) {
-    return;
+    return false;
   }
-  s_state.weather = (Weather){
-    .received_at = time(NULL),
+  const time_t now = time(NULL);
+  const bool was_fresh = parts_weather_is_fresh(&s_state.weather, now);
+  const Weather next = {
+    .received_at = now,
     .code = (WeatherCode)code->value->int32,
     .temperature = temperature->value->int32,
     .sunrise = sunrise->value->int32,
     .sunset = sunset->value->int32,
   };
-  persist_write_data(PERSIST_KEY_WEATHER, &s_state.weather, sizeof(s_state.weather));
+  const bool values_changed =
+    s_state.weather.received_at == 0 || s_state.weather.code != next.code ||
+    s_state.weather.temperature != next.temperature || s_state.weather.sunrise != next.sunrise ||
+    s_state.weather.sunset != next.sunset;
+  s_state.weather = next;
+  if (values_changed) {
+    persist_write_data(PERSIST_KEY_WEATHER, &s_state.weather, sizeof(s_state.weather));
+  }
+  return values_changed || !was_fresh;
 }
 
-static void prv_read_event(DictionaryIterator *message) {
+static bool prv_read_event(DictionaryIterator *message) {
   const Tuple *state = dict_find(message, MESSAGE_KEY_EVENT_STATE);
   if (!state) {
-    return;
+    return false;
   }
-  CalendarEvent event = {.state = (EventState)state->value->int32};
+  CalendarEvent event = {0};
+  event.state = (EventState)state->value->int32;
   if (event.state == EVENT_SET) {
     const Tuple *title = dict_find(message, MESSAGE_KEY_EVENT_TITLE);
     const Tuple *start = dict_find(message, MESSAGE_KEY_EVENT_START);
     const Tuple *end = dict_find(message, MESSAGE_KEY_EVENT_END);
     const Tuple *all_day = dict_find(message, MESSAGE_KEY_EVENT_ALL_DAY);
     if (!title || !start || !end || !all_day) {
-      return;
+      return false;
     }
     snprintf(event.title, sizeof(event.title), "%s", title->value->cstring);
     event.start = start->value->int32;
     event.end = end->value->int32;
     event.all_day = all_day->value->int32 != 0;
   }
-  s_state.event = event;
-  persist_write_data(PERSIST_KEY_EVENT, &s_state.event, sizeof(s_state.event));
+  bool changed = prv_update_data(PERSIST_KEY_EVENT, &s_state.event, &event, sizeof(event));
 
   // The phone leaves out what is empty.
-  NextEvent next_event = {.start = 0};
+  NextEvent next_event = {0};
   const Tuple *next_title = dict_find(message, MESSAGE_KEY_NEXT_TITLE);
   const Tuple *next_start = dict_find(message, MESSAGE_KEY_NEXT_START);
   if (next_title && next_start) {
     next_event.start = next_start->value->int32;
     snprintf(next_event.title, sizeof(next_event.title), "%s", next_title->value->cstring);
   }
-  s_state.next_event = next_event;
-  persist_write_data(PERSIST_KEY_NEXT_EVENT, &s_state.next_event, sizeof(s_state.next_event));
+  changed |=
+    prv_update_data(PERSIST_KEY_NEXT_EVENT, &s_state.next_event, &next_event, sizeof(next_event));
 
-  Schedule schedule = {.count = 0};
+  Schedule schedule = {0};
   const Tuple *slots = dict_find(message, MESSAGE_KEY_SCHEDULE);
   if (slots) {
     const int count = slots->length / sizeof(TimeSlot);
     schedule.count = count < SCHEDULE_MAX_SLOTS ? count : SCHEDULE_MAX_SLOTS;
     memcpy(schedule.slots, slots->value->data, schedule.count * sizeof(TimeSlot));
   }
-  s_state.schedule = schedule;
-  persist_write_data(PERSIST_KEY_SCHEDULE, &s_state.schedule, sizeof(s_state.schedule));
+  changed |= prv_update_data(PERSIST_KEY_SCHEDULE, &s_state.schedule, &schedule, sizeof(schedule));
+  return changed;
 }
 
 static void prv_handle_message(DictionaryIterator *message, void *context) {
+  bool changed = false;
   const Tuple *theme_color = dict_find(message, MESSAGE_KEY_THEME_COLOR);
   if (theme_color) {
-    persist_write_int(PERSIST_KEY_THEME_COLOR, theme_color->value->int32);
-    s_state.theme_color = GColorFromHEX(theme_color->value->int32);
+    const GColor next_color = GColorFromHEX(theme_color->value->int32);
+    if (!gcolor_equal(s_state.theme_color, next_color)) {
+      persist_write_int(PERSIST_KEY_THEME_COLOR, theme_color->value->int32);
+      s_state.theme_color = next_color;
+      changed = true;
+    }
   }
   const Tuple *night_sky = dict_find(message, MESSAGE_KEY_NIGHT_SKY);
   if (night_sky) {
-    s_state.night_sky = night_sky->value->int32 != 0;
-    persist_write_bool(PERSIST_KEY_NIGHT_SKY, s_state.night_sky);
+    const bool next_night_sky = night_sky->value->int32 != 0;
+    if (next_night_sky != s_state.night_sky) {
+      s_state.night_sky = next_night_sky;
+      persist_write_bool(PERSIST_KEY_NIGHT_SKY, s_state.night_sky);
+      changed = true;
+    }
   }
   const Tuple *show_agenda = dict_find(message, MESSAGE_KEY_SHOW_AGENDA);
   if (show_agenda) {
-    s_state.show_agenda = show_agenda->value->int32 != 0;
-    persist_write_bool(PERSIST_KEY_SHOW_AGENDA, s_state.show_agenda);
+    const bool next_show_agenda = show_agenda->value->int32 != 0;
+    if (next_show_agenda != s_state.show_agenda) {
+      s_state.show_agenda = next_show_agenda;
+      persist_write_bool(PERSIST_KEY_SHOW_AGENDA, s_state.show_agenda);
+      changed = true;
+    }
   }
   const Tuple *bottom_line = dict_find(message, MESSAGE_KEY_BOTTOM_LINE);
   if (bottom_line) {
-    s_state.bottom_line = (BottomLine)bottom_line->value->int32;
-    persist_write_int(PERSIST_KEY_BOTTOM_LINE, s_state.bottom_line);
+    const BottomLine next_bottom_line = (BottomLine)bottom_line->value->int32;
+    if (next_bottom_line != s_state.bottom_line) {
+      s_state.bottom_line = next_bottom_line;
+      persist_write_int(PERSIST_KEY_BOTTOM_LINE, s_state.bottom_line);
+      changed = true;
+    }
   }
-  prv_read_weather(message);
-  prv_read_event(message);
-  layer_mark_dirty(s_canvas);
+  changed |= prv_read_weather(message);
+  changed |= prv_read_event(message);
+  if (changed) {
+    prv_update_steps();
+    layer_mark_dirty(s_canvas);
+  }
 }
 
 static void prv_restore(uint32_t key, void *target, size_t size) {
@@ -198,7 +268,8 @@ static void prv_unload_window(Window *window) {
 
 static void prv_init(void) {
   prv_restore_state();
-  prv_update_steps();
+  s_state.battery_percent = -1;
+  s_state.phone_connected = connection_service_peek_pebble_app_connection();
 
   s_window = window_create();
   window_set_window_handlers(s_window, (WindowHandlers){
@@ -209,14 +280,13 @@ static void prv_init(void) {
 
   prv_handle_battery(battery_state_service_peek());
   battery_state_service_subscribe(prv_handle_battery);
-  s_state.phone_connected = connection_service_peek_pebble_app_connection();
   connection_service_subscribe((ConnectionHandlers){
     .pebble_app_connection_handler = prv_handle_connection,
   });
   prv_handle_covered_area(NULL);
   unobstructed_area_service_subscribe((UnobstructedAreaHandlers){
     .did_change = prv_handle_covered_area,
-  }, NULL);
+  }, s_window);
   tick_timer_service_subscribe(MINUTE_UNIT, prv_handle_tick);
 
   app_message_register_inbox_received(prv_handle_message);
