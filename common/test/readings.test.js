@@ -183,3 +183,13 @@ test('no location or no temperature gives no weather', () => {
   assert.strictEqual(readings.weatherPayload([]), null);
   assert.strictEqual(readings.weatherPayload([{ properties: {} }]), null);
 });
+
+test('next refresh targets the earliest event transition, or null when none remains', () => {
+  assert.strictEqual(readings.nextEventRefreshAt([], now), null);
+  assert.strictEqual(readings.nextEventRefreshAt([inProgress], now), at('2026-12-24T18:00:00+01:00') * 1000);
+  assert.strictEqual(readings.nextEventRefreshAt([inProgress, dentist], now), at('2026-12-24T14:00:00+01:00') * 1000);
+  // Tomorrow's event at 12:00 enters the 11h schedule at 01:00, after midnight.
+  assert.strictEqual(readings.nextEventRefreshAt([tomorrow], now), at('2026-12-25T00:00:00+01:00') * 1000);
+  const late = event('Tard', '2026-12-25T10:00:00+01:00', '2026-12-25T11:00:00+01:00');
+  assert.strictEqual(readings.nextEventRefreshAt([late], now), at('2026-12-24T23:00:00+01:00') * 1000);
+});

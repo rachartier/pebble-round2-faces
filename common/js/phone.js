@@ -1,29 +1,34 @@
 var readings = require('./readings');
 var settings = require('./settings');
 
-var EVENT_REFRESH_MS = 60 * 1000;
+var MAX_TIMER_MS = 24 * 60 * 60 * 1000;
 
 var weather = null;
 var calendarInstances = null;
 var event = { EVENT_STATE: readings.EVENT_UNAVAILABLE };
 var sending = false;
-var pending = false;
+var queued = null;
+var refreshTimer = null;
 
-function send() {
+function send(payload) {
+  if (!payload || Object.keys(payload).length === 0) {
+    return;
+  }
   if (sending) {
-    pending = true;
+    queued = Object.assign({}, queued, payload);
     return;
   }
   sending = true;
 
   function done() {
     sending = false;
-    if (pending) {
-      pending = false;
-      send();
+    if (queued) {
+      var next = queued;
+      queued = null;
+      send(next);
     }
   }
-  Pebble.sendAppMessage(Object.assign({}, weather, event), done, function(err) {
+  Pebble.sendAppMessage(payload, done, function(err) {
     console.log('AppMessage send failed: ' + JSON.stringify(err));
     done();
   });
@@ -58,22 +63,33 @@ function offerCalendars(clay) {
   settings.offerCalendars(clay.config, missing ? names.concat(chosen) : names);
 }
 
+function scheduleEventRefresh(now) {
+  if (refreshTimer !== null) {
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
+  }
+  if (!calendarInstances) {
+    return;
+  }
+  var nextAt = readings.nextEventRefreshAt(calendarInstances, now);
+  if (nextAt !== null) {
+    var delay = Math.min(MAX_TIMER_MS, Math.max(1000, nextAt - now.getTime() + 50));
+    refreshTimer = setTimeout(refreshEvent, delay);
+  }
+}
+
 // Which event to show depends on the time as well as on the calendar.
 function refreshEvent() {
   if (!calendarInstances) {
     return;
   }
-  var next = readings.eventPayload(calendarInstances, new Date(), workCalendar());
+  var now = new Date();
+  var next = readings.eventPayload(calendarInstances, now, workCalendar());
   if (JSON.stringify(next) !== JSON.stringify(event)) {
     event = next;
-    send();
+    send(event);
   }
-}
-
-// On the minute, when events start and end, so that the watch does not show one that is over.
-function refreshEventEveryMinute() {
-  refreshEvent();
-  setTimeout(refreshEventEveryMinute, EVENT_REFRESH_MS - Date.now() % EVENT_REFRESH_MS);
+  scheduleEventRefresh(now);
 }
 
 function subscribeToWeather() {
@@ -86,7 +102,7 @@ function subscribeToWeather() {
       var next = readings.weatherPayload(update.instances);
       if (next) {
         weather = next;
-        send();
+        send(weather);
       }
     },
     onError: function(err) {
@@ -110,8 +126,12 @@ function subscribeToCalendar(clay) {
       console.log('Calendar unavailable: ' + err.code + ' ' + err.message);
       if (err.code === 'PERMISSION_DENIED' || err.code === 'PLUGIN_UNAVAILABLE') {
         calendarInstances = null;
+        if (refreshTimer !== null) {
+          clearTimeout(refreshTimer);
+          refreshTimer = null;
+        }
         event = { EVENT_STATE: readings.EVENT_UNAVAILABLE };
-        send();
+        send(event);
       }
     }
   });
@@ -123,17 +143,21 @@ function start(clay) {
   Pebble.addEventListener('ready', function() {
     if (!Pebble.subscribeToSource) {
       console.log('Plugins need the Pebble app 2.0.0 or later');
-      send();
+      send(Object.assign({}, weather, event));
       return;
     }
     subscribeToWeather();
     subscribeToCalendar(clay);
-    refreshEventEveryMinute();
+  });
+
+  Pebble.addEventListener('webviewclosed', function() {
+    offerCalendars(clay);
+    refreshEvent();
   });
 
   Pebble.addEventListener('appmessage', function(e) {
     if (e.payload.REQUEST_UPDATE) {
-      send();
+      send(Object.assign({}, weather, event));
     }
   });
 }

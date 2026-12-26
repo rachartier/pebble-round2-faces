@@ -143,6 +143,38 @@ function eventPayload(instances, now, workCalendar) {
   return payload;
 }
 
+/**
+ * Unix time in milliseconds when `eventPayload` can next change for `instances`, or null when no
+ * future transition exists.
+ */
+function nextEventRefreshAt(instances, now) {
+  var nowSeconds = now.getTime() / 1000;
+  var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() / 1000;
+  var scheduleWindow = SCHEDULE_HOURS * 60 * 60;
+  var earliest = null;
+
+  function consider(seconds) {
+    if (seconds > nowSeconds && (earliest === null || seconds < earliest)) {
+      earliest = seconds;
+    }
+  }
+
+  instances.map(toEvent).forEach(function(event) {
+    if (!event || event.end <= nowSeconds) {
+      return;
+    }
+    consider(event.end);
+    consider(event.start);
+    if (!event.allDay) {
+      consider(event.start - scheduleWindow);
+    }
+    if (event.start >= tomorrow) {
+      consider(tomorrow);
+    }
+  });
+  return earliest === null ? null : Math.ceil(earliest * 1000);
+}
+
 /** Names of the calendars that the events come from, each once. */
 function calendarNames(instances) {
   return instances.map(function(instance) {
@@ -158,5 +190,6 @@ module.exports = {
   EVENT_SET: EVENT_SET,
   weatherPayload: weatherPayload,
   eventPayload: eventPayload,
+  nextEventRefreshAt: nextEventRefreshAt,
   calendarNames: calendarNames
 };
