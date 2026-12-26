@@ -6,6 +6,7 @@
 #define TEXT_MAX_WIDTH 190
 // Keeps the second line, lower in the circle, clear of the day ring.
 #define TWO_LINES_WIDTH 176
+#define STATUS_MAX_WIDTH 136
 #define WEATHER_TEXT_GAP 5
 // Out of 24. Far from the vivid colours, yet visible on white.
 #define PALE_LIGHTNESS 13
@@ -119,10 +120,19 @@ static int prv_text_width(const char *text, GFont font) {
                                                GTextAlignmentLeft).w;
 }
 
-void parts_draw_event(GContext *ctx, const CalendarEvent *event, time_t now, int top) {
+static bool prv_promoted_next(const FaceState *state, time_t now) {
+  return state->event.state == EVENT_SET && now >= state->event.end && state->next_event.start > now;
+}
+
+void parts_draw_event(GContext *ctx, const FaceState *state, time_t now, int top) {
+  const CalendarEvent *event = &state->event;
   char text[sizeof(event->title) + 16];
   if (event->state == EVENT_UNAVAILABLE) {
     snprintf(text, sizeof(text), "Agenda indisponible");
+  } else if (prv_promoted_next(state, now)) {
+    char clock[8];
+    parts_format_clock(clock, sizeof(clock), state->next_event.start);
+    snprintf(text, sizeof(text), "%s · %s", clock, state->next_event.title);
   } else if (event->state == EVENT_NONE || now >= event->end) {
     snprintf(text, sizeof(text), "Rien de prévu");
   } else if (event->all_day || parts_event_is_running(event, now)) {
@@ -163,7 +173,8 @@ void parts_format_status(char *buffer, size_t size, const FaceState *state, time
     snprintf(buffer, size, "hors ligne");
   } else if (state->bottom_line == BOTTOM_LINE_NOTHING) {
     buffer[0] = '\0';
-  } else if (state->bottom_line == BOTTOM_LINE_NEXT_EVENT && next->start > now) {
+  } else if (state->bottom_line == BOTTOM_LINE_NEXT_EVENT && next->start > now &&
+             !prv_promoted_next(state, now)) {
     char clock[8];
     parts_format_clock(clock, sizeof(clock), next->start);
     if (with_title) {
@@ -182,5 +193,5 @@ void parts_draw_status(GContext *ctx, const FaceState *state, time_t now, int to
   parts_draw_centered(ctx, text,
                       fonts_get_system_font(state->phone_connected ? FONT_KEY_GOTHIC_18
                                                                    : FONT_KEY_GOTHIC_18_BOLD),
-                      top, 24, 150);
+                      top, 24, STATUS_MAX_WIDTH);
 }

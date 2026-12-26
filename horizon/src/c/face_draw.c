@@ -10,9 +10,9 @@
 #define NIGHT_SKY GColorOxfordBlue
 
 // The path of the sun, or of the moon at night.
-#define ARC_CENTER GPoint(FACE_CENTER_X, 134)
-#define ARC_RADIUS 109
-#define ARC_HALF_ANGLE (TRIG_MAX_ANGLE * 124 / 1000)
+#define ARC_CENTER GPoint(FACE_CENTER_X, 136)
+#define ARC_RADIUS 105
+#define ARC_HALF_ANGLE (TRIG_MAX_ANGLE * 116 / 1000)
 #define ARC_LENGTH 170
 #define ARC_DASH 8
 #define ARC_END_RADIUS 6
@@ -129,7 +129,7 @@ void face_draw(GContext *ctx, const FaceState *state, time_t now) {
 
   graphics_context_set_text_color(ctx, GColorBlack);
   if (!state->bottom_covered) {
-    parts_draw_event(ctx, &state->event, now, 174);
+    parts_draw_event(ctx, state, now, 174);
     parts_draw_status(ctx, state, now, 212);
   }
   gauge_draw(ctx, state->battery_percent, false, GColorBlack, GColorWhite);

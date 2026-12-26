@@ -75,6 +75,13 @@
           "file": "images/digits_large.png",
           "memoryFormat": "2BitPalette",
           "spaceOptimization": "memory"
+        },
+        {
+          "type": "bitmap",
+          "name": "DIGITS_COMPACT",
+          "file": "images/digits.png",
+          "memoryFormat": "2BitPalette",
+          "spaceOptimization": "memory"
         }
       ]
     }
