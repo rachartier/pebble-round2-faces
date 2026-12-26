@@ -29,11 +29,20 @@ int timeline_find_blocks(const FaceState *state, time_t now, int length, Timelin
     if (slot->end <= now || slot->start >= window_start + WINDOW_SECONDS) {
       continue;
     }
-    const int from = prv_position(slot->start, window_start, length);
-    const int to = prv_position(slot->end, window_start, length) - BLOCK_GAP;
+    int from = prv_position(slot->start, window_start, length);
+    int to = prv_position(slot->end, window_start, length) - BLOCK_GAP;
+    if (to < from + MIN_BLOCK_LENGTH) {
+      to = from + MIN_BLOCK_LENGTH;
+    }
+    if (to > length) {
+      to = length;
+      if (from > length - MIN_BLOCK_LENGTH) {
+        from = length - MIN_BLOCK_LENGTH;
+      }
+    }
     const TimelineBlock block = {
       .from = from,
-      .to = to < from + MIN_BLOCK_LENGTH ? from + MIN_BLOCK_LENGTH : to,
+      .to = to,
       .color = parts_slot_color(slot, state->theme_color),
     };
     if (slot->is_shown) {
