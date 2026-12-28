@@ -34,7 +34,22 @@ static int prv_share_above(int top, int height) {
   return MAX(0, MIN(SMOOTH_UNIT, height - top));
 }
 
-void horizon_draw(GContext *ctx, GColor sky, const GColor hanging[HORIZON_WIDTH]) {
+static bool prv_dither_on(int x, int row, uint8_t d) {
+  if (d >= SMOOTH_UNIT) {
+    return true;
+  }
+  const int diag = (x + row) & 3;
+  if (d >= 11) {
+    return diag != 0;
+  }
+  if (d >= 6) {
+    return (diag & 1) == 0;
+  }
+  return diag == 0;
+}
+
+void horizon_draw(GContext *ctx, GColor sky, const GColor hanging[HORIZON_WIDTH],
+                  const uint8_t density[HORIZON_WIDTH]) {
   // The curve is highest at the edges of the screen: above that, the sky is a plain rectangle.
   const int flat_sky_height = horizon_y(0) - LINE_REACH;
   graphics_context_set_fill_color(ctx, sky);
@@ -45,7 +60,7 @@ void horizon_draw(GContext *ctx, GColor sky, const GColor hanging[HORIZON_WIDTH]
 
   graphics_context_set_fill_color(ctx, sky);
   for (int x = 0; x < HORIZON_WIDTH; x++) {
-    const bool has_block = !gcolor_equal(hanging[x], GColorClear);
+    const bool has_block = !gcolor_equal(hanging[x], GColorClear) && density[x] > 0;
     const int line_top = prv_curve_y(x) - LINE_HALF_HEIGHT;
     const int line_bottom = line_top + 2 * LINE_HALF_HEIGHT;
     const int block_bottom = line_bottom + (has_block ? BLOCK_HEIGHT : 0);
@@ -57,7 +72,7 @@ void horizon_draw(GContext *ctx, GColor sky, const GColor hanging[HORIZON_WIDTH]
     for (int row = first_row; row * SMOOTH_UNIT < block_bottom; row++) {
       const int top = row * SMOOTH_UNIT;
       GColor color = GColorWhite;
-      if (has_block) {
+      if (has_block && prv_dither_on(x, row, density[x])) {
         color = smooth_mix(color, hanging[x], prv_share_above(top, block_bottom));
       }
       color = smooth_mix(color, GColorBlack, prv_share_above(top, line_bottom));

@@ -11,6 +11,8 @@ typedef struct {
   int from;  // in pixels from the start of the line
   int to;
   GColor color;
+  bool clipped_left;
+  bool clipped_right;
 } TimelineBlock;
 
 // Finds the blocks of a line `length` pixels long, in the order to draw them. Returns how many

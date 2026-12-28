@@ -29,8 +29,10 @@ int timeline_find_blocks(const FaceState *state, time_t now, int length, Timelin
     if (slot->end <= now || slot->start >= window_start + WINDOW_SECONDS) {
       continue;
     }
+    const bool clipped_left = slot->start < window_start;
+    const bool clipped_right = slot->end > window_start + WINDOW_SECONDS;
     int from = prv_position(slot->start, window_start, length);
-    int to = prv_position(slot->end, window_start, length) - BLOCK_GAP;
+    int to = prv_position(slot->end, window_start, length) - (clipped_right ? 0 : BLOCK_GAP);
     if (to < from + MIN_BLOCK_LENGTH) {
       to = from + MIN_BLOCK_LENGTH;
     }
@@ -44,6 +46,8 @@ int timeline_find_blocks(const FaceState *state, time_t now, int length, Timelin
       .from = from,
       .to = to,
       .color = parts_slot_color(slot, state->theme_color),
+      .clipped_left = clipped_left,
+      .clipped_right = clipped_right,
     };
     if (slot->is_shown) {
       shown = block;

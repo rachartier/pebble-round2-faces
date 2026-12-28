@@ -4,6 +4,7 @@
 #include "common/face_parts.h"
 #include "common/gauge.h"
 #include "common/icons.h"
+#include "common/smooth.h"
 #include "common/timeline.h"
 #include "horizon.h"
 
@@ -63,6 +64,8 @@ static void prv_draw_sun_arc(GContext *ctx, SunPosition sun, WeatherCode code, G
   icons_draw_weather(ctx, prv_arc_point(marker), code, sun.night, ink);
 }
 
+#define FADE_SPAN 20
+
 // Under the horizon, also inside event blocks using a contrasting colour.
 static void prv_draw_ticks(GContext *ctx, time_t now, const GColor hanging[HORIZON_WIDTH]) {
   int ticks[TIMELINE_TICKS];
@@ -80,8 +83,10 @@ static void prv_draw_ticks(GContext *ctx, time_t now, const GColor hanging[HORIZ
 static void prv_draw_landscape(GContext *ctx, const FaceState *state, time_t now, GColor sky,
                                GColor ink) {
   GColor hanging[HORIZON_WIDTH];
+  uint8_t density[HORIZON_WIDTH];
   for (int x = 0; x < HORIZON_WIDTH; x++) {
     hanging[x] = GColorClear;
+    density[x] = 0;
   }
   TimelineBlock blocks[SCHEDULE_MAX_SLOTS];
   const int count =
@@ -89,9 +94,23 @@ static void prv_draw_landscape(GContext *ctx, const FaceState *state, time_t now
   for (int i = 0; i < count; i++) {
     for (int x = blocks[i].from; x < blocks[i].to; x++) {
       hanging[LINE_LEFT + x] = blocks[i].color;
+      density[LINE_LEFT + x] = SMOOTH_UNIT;
+    }
+    if (blocks[i].clipped_left) {
+      for (int x = 0; x < FADE_SPAN; x++) {
+        hanging[x] = blocks[i].color;
+        density[x] = 1 + x * (SMOOTH_UNIT - 1) / FADE_SPAN;
+      }
+    }
+    if (blocks[i].clipped_right) {
+      for (int d = 0; d < FADE_SPAN; d++) {
+        const int x = HORIZON_WIDTH - 1 - d;
+        hanging[x] = blocks[i].color;
+        density[x] = 1 + d * (SMOOTH_UNIT - 1) / FADE_SPAN;
+      }
     }
   }
-  horizon_draw(ctx, sky, hanging);
+  horizon_draw(ctx, sky, hanging, density);
 
   if (count > 0) {
     prv_draw_ticks(ctx, now, hanging);
