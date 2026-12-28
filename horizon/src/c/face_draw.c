@@ -63,16 +63,15 @@ static void prv_draw_sun_arc(GContext *ctx, SunPosition sun, WeatherCode code, G
   icons_draw_weather(ctx, prv_arc_point(marker), code, sun.night, ink);
 }
 
-// Under the horizon, between the blocks.
-static void prv_draw_ticks(GContext *ctx, time_t now, const TimelineBlock *blocks, int count) {
+// Under the horizon, also inside event blocks using a contrasting colour.
+static void prv_draw_ticks(GContext *ctx, time_t now, const GColor hanging[HORIZON_WIDTH]) {
   int ticks[TIMELINE_TICKS];
   timeline_find_ticks(now, LINE_LENGTH, ticks);
-  graphics_context_set_fill_color(ctx, GColorBlack);
   for (int i = 0; i < TIMELINE_TICKS; i++) {
-    if (!timeline_tick_is_free(blocks, count, ticks[i])) {
-      continue;
-    }
     const int x = LINE_LEFT + ticks[i];
+    const GColor bg = hanging[x];
+    const GColor color = gcolor_equal(bg, GColorClear) ? GColorBlack : gcolor_legible_over(bg);
+    graphics_context_set_fill_color(ctx, color);
     graphics_fill_rect(ctx, GRect(x, horizon_y(x) + 1, TIMELINE_TICK_WIDTH, TIMELINE_TICK_LENGTH),
                        0, GCornerNone);
   }
@@ -95,7 +94,7 @@ static void prv_draw_landscape(GContext *ctx, const FaceState *state, time_t now
   horizon_draw(ctx, sky, hanging);
 
   if (count > 0) {
-    prv_draw_ticks(ctx, now, blocks, count);
+    prv_draw_ticks(ctx, now, hanging);
     const int x = LINE_LEFT + timeline_now(LINE_LENGTH);
     timeline_draw_marker(ctx, GPoint(x, horizon_y(x) - 2), ink);
   }

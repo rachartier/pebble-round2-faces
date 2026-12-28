@@ -24,9 +24,6 @@ int timeline_find_blocks(const FaceState *state, time_t now, int length, Timelin
 // Finds where each full hour is on a line `length` pixels long.
 void timeline_find_ticks(time_t now, int length, int ticks[TIMELINE_TICKS]);
 
-// Whether a tick touches no block: over one, it would look like the end of an event.
-bool timeline_tick_is_free(const TimelineBlock *blocks, int count, int tick);
-
 // Where now is on a line `length` pixels long.
 int timeline_now(int length);
 

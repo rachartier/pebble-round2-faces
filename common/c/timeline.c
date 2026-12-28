@@ -59,15 +59,6 @@ int timeline_find_blocks(const FaceState *state, time_t now, int length, Timelin
   return count;
 }
 
-bool timeline_tick_is_free(const TimelineBlock *blocks, int count, int tick) {
-  for (int i = 0; i < count; i++) {
-    if (tick + TIMELINE_TICK_WIDTH > blocks[i].from && tick < blocks[i].to) {
-      return false;
-    }
-  }
-  return true;
-}
-
 void timeline_find_ticks(time_t now, int length, int ticks[TIMELINE_TICKS]) {
   const time_t window_start = now - PAST_SECONDS;
   const struct tm *local = localtime(&window_start);
